@@ -470,7 +470,7 @@ the gate.
 OTLP/HTTP on `:4318`, on the tailnet address only, with **no ingest auth**
 (D4's terms: the ACL bounds who can send, the port only accepts writes).
 Clients are turned on per VM, in `~/.claude/settings.json`, never from this
-repo: the pilot is #34.
+repo: the block is under "Clients" below, confirmed by the pilot (#34).
 
 **What it writes.** `tool_result` and `api_request` events, and the
 `claude_code.active_time.total` metric, each through an allowlist of
@@ -518,9 +518,8 @@ run sets every file `0600`. A copy made elsewhere must not keep `0644`.
 - prunes a compressed file 90 days after its last write. A file goes whole,
   so a record can outlive 90 days by one file's span;
 - holds the directory to **1 GiB** by deleting the oldest compressed files.
-  The estimate is 0.5–1 MB a day compressed for the cohort (45–90 MB for 90
-  days), so the cap is a backstop about 11 times the high end. The pilot's
-  measured sizes replace the estimate (#34).
+  The pilot measured 115–186 MB compressed for ten VMs over 90 days
+  ("Sizes", #34), so the cap is a backstop of 5–8 times that.
 
 Run it by hand with `sudo systemctl start otelcol-retention.service`, and
 read it with `sudo journalctl -u otelcol-retention -n 5`.
@@ -584,6 +583,120 @@ until it is removed by name: pulled by digest it isn't dangling, so neither
 new one has run for a while, `sudo docker rmi
 otel/opentelemetry-collector-contrib@sha256:<old digest>`.
 
+### Clients
+
+**Each VM turns itself on,** in its own `~/.claude/settings.json`, as that
+file's `env`. Never in a repo's settings: Claude Code ignores `OTEL_*`
+exporters there. This is the block the pilot confirmed on co-index (#34, from
+2026-11-23 to 2026-12-03). `<vm>` is the VM's name, as `co-index` is here.
+If the file already has an `env`, add these keys to it.
+
+```json
+{
+  "env": {
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+    "OTEL_LOGS_EXPORTER": "otlp",
+    "OTEL_METRICS_EXPORTER": "otlp",
+    "OTEL_METRIC_EXPORT_INTERVAL": "300000",
+    "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": "http://index:4318",
+    "OTEL_LOG_TOOL_DETAILS": "1",
+    "OTEL_METRICS_INCLUDE_REPOSITORY": "true",
+    "OTEL_METRICS_INCLUDE_VERSION": "true",
+    "OTEL_METRICS_INCLUDE_ACCOUNT_UUID": "false",
+    "OTEL_RESOURCE_ATTRIBUTES": "cohort.host=<vm>"
+  }
+}
+```
+
+**What's in it:**
+- **The design's list (§ Clients), plus `OTEL_METRICS_INCLUDE_ACCOUNT_UUID=false`,**
+  so account IDs never leave the client.
+- **No client switch** exists for `user.email`, `organization.id`, `user.id`
+  or `terminal.type`. The collector's allowlist drops them.
+- **The content gates stay unset:** prompts, responses, tool output and raw
+  API bodies. `tests/deploy/test_client_block.py` holds the block to the
+  design's list and to `otelcol.yaml`'s port.
+
+**When it takes effect:**
+- **Only sessions started after the change export.** Reload the editor window.
+- **The VM's records then arrive** with its name in `cohort.host`.
+  Check from co-index: `sudo grep -c '"<vm>"' /var/lib/otelcol/events.jsonl`.
+- **It needs `:4318` in the live ACL** (above). Until then the client's
+  exports fail, and nothing on this host hears about it: `claude
+  --debug-file <path>` on the VM shows them as `[3P telemetry]`.
+
+**Which clients are confirmed:**
+- **The VS Code extension** (2.1.330 and 2.1.334): every session exported.
+  The exports were `http/protobuf`, read by `Content-Type` on the wire on
+  2026-12-03.
+- **The CLI is not confirmed.** co-index's is 2.1.309, and it exported nothing
+  to `:4318`. #54's loopback capture showed it sends the same MCP shape as
+  the extension.
+- **Claude Code ≥ 2.1.310** is needed for `agent_id`. Subagents share their
+  parent's `session.id` and `prompt.id`, and `agent_id` tells them apart. No
+  record carries `parent_agent_id` (2.1.330 to 2.1.334).
+
+**What the client does:**
+- **It cuts `tool_input` values over 512 characters** before sending.
+  `tool_parameters`' `full_command` arrives whole, up to the collector's
+  4096-byte cut.
+- **`CLAUDE_CODE_ENABLE_TELEMETRY=1` reaches Bash subprocesses,** but no
+  `OTEL_*` variable does. A subprocess exports nothing on its own.
+
+### Sizes
+
+**Measured by the pilot on co-index** (#34), sized on its two heavy days of
+work. The light days, 2026-11-28 and 2026-12-03 (66 and 139 records), are
+left out.
+- A day's bytes are the file's, shared out to each record by its size.
+- "Compressed" is `zstd -19 -T1` on a copy, as the retention run does it.
+
+| | 2026-11-26 | 2026-11-27 |
+|---|---:|---:|
+| `api_request` records | 185 | 707 |
+| `tool_result` records | 171 | 683 |
+| `events.jsonl` bytes | 610,892 | 2,576,384 |
+| compressed | 50,164 (12.2×) | 205,319 (12.5×) |
+| `metrics.jsonl` bytes | 5,524 | 18,644 |
+
+**Per event, on disk:**
+- `api_request` is about 1.3 KB.
+- `tool_result` is about 2.3 KB, most of it the Bash command.
+- Metrics compress about 24×.
+
+**Ten VMs for 90 days.** Each VM is assumed to work like co-index's heavy days,
+every day. "Mean" is the mean of the two days; "peak" is the heavier one.
+
+| | mean | peak |
+|---|---:|---:|
+| uncompressed, a day | 16 MB | 26 MB |
+| compressed, a day | 1.3 MB | 2.1 MB |
+| compressed, 90 days | 115 MB | 186 MB |
+| on disk, with a day's files waiting for the retention run | ~140 MB | ~220 MB |
+| records, 90 days | 786,000 | 1,251,000 |
+| memory for a full report read (~3.5 KB a record) | 2.8 GB | 4.4 GB |
+
+**Against the design's estimate** (5–10 MB a day uncompressed, about a tenth
+compressed): 1.6–2.6 times its high end uncompressed. Compression did better
+than assumed: 12.5×, not 10×.
+
+**Against the limits:**
+- **The cap:** 1 GiB holds 90 days with 5–8 times room. `otel:bytes` (512 MiB)
+  isn't reached. The cap stays.
+- **The disk alert** (80% of `/`, about 10 GB away on 2026-12-03): telemetry
+  takes about 2% of that.
+- **Rotation:** at ten VMs the 8 MB file rotates every 7–12 hours. If the
+  retention run stops, the exporter's 8 rotated files hold 2.5–4 days.
+  `otel:retention` fires at 36 hours, before any file is lost.
+- **Memory is the limit, not disk.** A full 90-day read needs 2.8–4.4 GB, and
+  about 5 GB was available beside Qdrant and Ollama on 2026-12-03. Read with
+  `--since` ("Usage report").
+
+**How far to trust it:** the heavy days were one operator burning down an
+epic with subagents, and a quieter VM writes less. Measure again in the
+rollout's first month.
+
 ## Usage report
 
 `scripts/usage_report.py` (#36) reads the collector's records and writes the
@@ -598,9 +711,10 @@ sudo sh -c 'zstd -dcq /var/lib/otelcol/archive/events-*.jsonl.zst; cat /var/lib/
 ```
 
 **Memory: about 3.5 KB a record, roughly 2.4 times the input** (measured
-2026-11-27 on synthetic input: 80,000 records in 297 MB and 21 s). The pilot
-writes about 1.5 MB a day, so ten VMs over 90 days come to about 1.35 GB of
-input, or 2–3 GB of memory, on the host Qdrant and Ollama share. For a routine
+2026-11-27 on synthetic input: 80,000 records in 297 MB and 21 s). Ten VMs
+over 90 days come to 0.8–1.25 million records ("Sizes", #34), or 2.8–4.4 GB
+of memory, on the host Qdrant and Ollama share, with about 5 GB available.
+For a routine
 read, pass `--since YYYY-MM-DD`: older records are dropped as they load. Run a
 full read with `free -m` in hand.
 

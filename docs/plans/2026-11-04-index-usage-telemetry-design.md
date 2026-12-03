@@ -85,9 +85,12 @@ it, the only thing that needs watching is a link a repo **declares** in
 - **Traffic flows one way.** VMs can reach `co-index` over the tailnet;
   `co-index` reaches no VM. Clients push.
 - **Session-triggered reports only.** The model judging ambiguous greps is
-  this repo's session model, so no Anthropic API key lands on this host.
-- **Claude Code ≥ 2.1.310** on clients, for `agent_id`/`parent_agent_id` on
-  subagent events. `co-index` runs 2.1.309 today.
+  this repo's session model, so the report needs no Anthropic API key. (The
+  host holds one for other uses, the operator's decision of 2026-11-23; the
+  report doesn't read it.)
+- **Claude Code ≥ 2.1.310** on clients, for `agent_id` on subagent events.
+  The CLI on `co-index` is 2.1.309, and the extension is current. No record
+  from 2.1.330 to 2.1.334 carries `parent_agent_id` (#34).
 - **Repo configs readable anonymously** for notifier, watcher, archiver,
   replicator, broker, power-map, processor, address-validator.
   `status` and `observo` return 404 on raw, so they are private or carry no
@@ -176,7 +179,10 @@ OTEL_RESOURCE_ATTRIBUTES=cohort.host=<vm>
 `OTEL_LOG_USER_PROMPTS` and `OTEL_LOG_ASSISTANT_RESPONSES` stay off.
 `cohort.host` names the VM explicitly. The collector may also stamp the
 peer's tailnet address, as a cross-check. The exact variable set is the
-pilot's to confirm.
+pilot's to confirm. **Confirmed by #34, plus
+`OTEL_METRICS_INCLUDE_ACCOUNT_UUID=false`**, so account IDs never leave the
+client. The block a VM copies is the runbook's (`deploy/README.md`,
+"Clients"), and `tests/deploy/test_client_block.py` holds the two together.
 
 ### Pilot, before any other VM
 
@@ -187,7 +193,10 @@ disk. It also confirms the VS Code extension's sessions honour
 `~/.claude/settings.json` the way the CLI's do. The rollout issues wait for
 its numbers, which go in the runbook with a projected 90-day size for ten
 VMs. The working estimate to beat is 5–10 MB a day uncompressed across
-the cohort, and about a tenth of that compressed.
+the cohort, and about a tenth of that compressed. **Measured (#34):** 16–26 MB
+a day uncompressed and 1.3–2.1 MB compressed for ten VMs, sized on two heavy
+days. That's 115–186 MB for 90 days, inside the 1 GiB cap. The runbook's
+"Sizes" has the detail.
 
 ### Markers
 
