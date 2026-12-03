@@ -60,7 +60,8 @@ def _runbook_block() -> dict[str, str]:
 def _design_block() -> dict[str, str]:
     body = _section(DESIGN.read_text(), "### Clients")
     block = re.search(r"```\n(.*?)```", body, re.DOTALL).group(1)
-    pairs = (line.split("#")[0].strip() for line in block.splitlines())
+    # A comment is whitespace then "#", the design's style: a "#" inside a value stays.
+    pairs = (re.split(r"\s#", line)[0].strip() for line in block.splitlines())
     return dict(p.split("=", 1) for p in pairs if p)
 
 
