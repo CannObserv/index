@@ -621,7 +621,8 @@ If the file already has an `env`, add these keys to it.
 **When it takes effect:**
 - **Only sessions started after the change export.** Reload the editor window.
 - **The VM's records then arrive** with its name in `cohort.host`.
-  Check from co-index: `sudo grep -c '"<vm>"' /var/lib/otelcol/events.jsonl`.
+  Check from co-index, by the attribute, not the name anywhere in a command:
+  `sudo grep -c '"key":"cohort.host","value":{"stringValue":"<vm>"}' /var/lib/otelcol/events.jsonl`.
 - **It needs `:4318` in the live ACL** (above). Until then the client's
   exports fail, and nothing on this host hears about it: `claude
   --debug-file <path>` on the VM shows them as `[3P telemetry]`.
