@@ -638,9 +638,13 @@ If the file already has an `env`, add these keys to it.
   record carries `parent_agent_id` (2.1.330 to 2.1.334).
 
 **What the client does:**
-- **It cuts `tool_input` values over 512 characters** before sending.
-  `tool_parameters`' `full_command` arrives whole, up to the collector's
-  4096-byte cut.
+- **It cuts some Bash `tool_input` short** before sending, by a rule its
+  documentation doesn't give (it says 512 characters; the data disagrees).
+  On co-index, 326 of 872 Bash records arrived with `tool_input` shorter than
+  their `tool_input_size_bytes`, each cut to about 140 characters of command,
+  228 of them multi-line. Commands of up to 509 characters came whole. Read the
+  command from `tool_parameters`' `full_command`, which arrives whole up to
+  the collector's 4096-byte cut.
 - **`CLAUDE_CODE_ENABLE_TELEMETRY=1` reaches Bash subprocesses,** but no
   `OTEL_*` variable does. A subprocess exports nothing on its own.
 
