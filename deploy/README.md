@@ -655,7 +655,7 @@ If the file already has an `env`, add these keys to it.
 ### Sizes
 
 **Measured by the pilot on co-index** (#34), sized on its two heavy days of
-work. The light days, 2026-11-28 and 2026-12-03 (66 and 139 records), are
+work. The light days, 2026-11-28 and 2026-12-03 (66 records, and 139 by 17:51Z), are
 left out.
 - A day's bytes are the file's, shared out to each record by its size.
 - "Compressed" is `zstd -19 -T1` on a copy, as the retention run does it.
