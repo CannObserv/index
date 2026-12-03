@@ -672,7 +672,7 @@ left out.
 **Per event, on disk:**
 - `api_request` is about 1.3 KB.
 - `tool_result` is about 2.3 KB, most of it the Bash command.
-- Metrics compress about 24×.
+- Metrics compress about 24× (the whole `metrics.jsonl`, all days).
 
 **Ten VMs for 90 days.** Each VM is assumed to work like co-index's heavy days,
 every day. "Mean" is the mean of the two days; "peak" is the heavier one.
