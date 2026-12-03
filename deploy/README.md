@@ -518,8 +518,8 @@ run sets every file `0600`. A copy made elsewhere must not keep `0644`.
 - prunes a compressed file 90 days after its last write. A file goes whole,
   so a record can outlive 90 days by one file's span;
 - holds the directory to **1 GiB** by deleting the oldest compressed files.
-  The pilot measured 115–186 MB compressed for ten VMs over 90 days
-  ("Sizes", #34), so the cap is a backstop of 5–8 times that.
+  The pilot puts ten VMs over 90 days at about 140–220 MB on disk ("Sizes",
+  #34), so the cap is a backstop of 5–8 times that.
 
 Run it by hand with `sudo systemctl start otelcol-retention.service`, and
 read it with `sudo journalctl -u otelcol-retention -n 5`.
