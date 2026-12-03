@@ -89,7 +89,7 @@ it, the only thing that needs watching is a link a repo **declares** in
   host holds one for other uses, the operator's decision of 2026-11-23; the
   report doesn't read it.)
 - **Claude Code ≥ 2.1.310** on clients, for `agent_id` on subagent events.
-  The CLI on `co-index` is 2.1.309, and the extension is current. No record
+  The CLI on `co-index` is 2.1.309, and the extension 2.1.334 (2026-12-03). No record
   from 2.1.330 to 2.1.334 carries `parent_agent_id` (#34).
 - **Repo configs readable anonymously** for notifier, watcher, archiver,
   replicator, broker, power-map, processor, address-validator.
