@@ -624,8 +624,9 @@ If the file already has an `env`, add these keys to it.
   Check from co-index, by the attribute, not the name anywhere in a command:
   `sudo grep -c '"key":"cohort.host","value":{"stringValue":"<vm>"}' /var/lib/otelcol/events.jsonl`.
 - **It needs `:4318` in the live ACL** (above). Until then the client's
-  exports fail, and nothing on this host hears about it: `claude
-  --debug-file <path>` on the VM shows them as `[3P telemetry]`.
+  exports fail, and nothing on this host hears about it. By Claude Code's
+  monitoring docs (not tried here), `claude --debug-file <path>` on the VM
+  shows them as `[3P telemetry]`.
 
 **Which clients are confirmed:**
 - **The VS Code extension** (2.1.330 and 2.1.334): every editor session
