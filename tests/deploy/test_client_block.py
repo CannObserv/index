@@ -6,8 +6,10 @@ a wrong value there is wrong on ten hosts at once, and nothing on this host
 would notice: the collector only sees what arrives.
 
 **It sends to the collector this repo runs.** The endpoint's port is the
-receiver's in ``deploy/otelcol.yaml``, by the tailnet name ``index``, which
-resolves from every cohort VM (D21).
+receiver's in ``deploy/otelcol.yaml``, by the tailnet name ``index``: the
+name the store's client configuration already gives Ollama
+(``OLLAMA_URL=http://index:11434``, design record § Client configuration).
+Only co-index's own resolution was checked (#34).
 
 **It sends no content.** The prompt, response, tool-output and raw-body gates
 stay unset: the collector would drop them, but only after they had crossed the
