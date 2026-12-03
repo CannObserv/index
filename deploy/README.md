@@ -627,7 +627,10 @@ If the file already has an `env`, add these keys to it.
   --debug-file <path>` on the VM shows them as `[3P telemetry]`.
 
 **Which clients are confirmed:**
-- **The VS Code extension** (2.1.330 and 2.1.334): every session exported.
+- **The VS Code extension** (2.1.330 and 2.1.334): every editor session
+  exported. The only sessions with no data are four short headless runs on
+  2026-11-27 (19:09–19:21Z), from #54's capture work, which sent to a
+  loopback capture by design.
   The exports were `http/protobuf`, read by `Content-Type` on the wire on
   2026-12-03.
 - **The CLI is not confirmed.** co-index's is 2.1.309, and it exported nothing
