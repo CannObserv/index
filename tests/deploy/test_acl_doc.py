@@ -11,7 +11,8 @@ this asserts the docs, not that convention.
 
 **D17 is the store's client list of record, and both blocks agree with it.**
 The live policy opened ``:6333,11434`` to every cohort VM while the docs named
-four. It lagged again by #33: eight named, twelve admitted.
+four. It lagged again by #33: eight named, twelve admitted. And by #60:
+twelve named, thirteen admitted.
 
 **D17 is held to what this node sees.** The policy isn't readable from here,
 but a peer is in this node's netmap only through a rule that names both, and

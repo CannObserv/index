@@ -48,7 +48,7 @@ rollout, after the pilot (#34).
       "src": ["tag:notifier", "tag:watcher", "tag:archiver", "tag:replicator",
               "tag:broker", "tag:status", "tag:observo-primary", "tag:power-map",
               "tag:processor", "tag:address-validator", "tag:provisioner",
-              "tag:usa-wa"],
+              "tag:usa-wa", "tag:wslcb"],
       "dst": ["tag:index:6333,11434,4318"] },
     { "action": "accept", "src": ["tag:index"], "dst": ["tag:status:9000"] }
   ]

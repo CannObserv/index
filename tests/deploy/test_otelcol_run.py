@@ -4,7 +4,7 @@
 is whatever the registry serves that day, and this image parses what every
 cohort VM sends.
 
-**The container is boxed.** It listens to twelve VMs with no ingest auth
+**The container is boxed.** It listens to every cohort VM with no ingest auth
 (D21, on D4's terms), so it gets no capability, a read-only root filesystem,
 no new privileges and a memory limit: it shares 8 GB with Qdrant and Ollama
 (D1). It runs as root so its files are root's, in a directory only root
