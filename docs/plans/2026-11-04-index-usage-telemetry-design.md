@@ -270,7 +270,8 @@ precious.
 - **Every report measures agreement** of the whole classifier (rules
   plus the model pass) against the operator's labels, with an interval,
   and prints it beside the trends. A trend reads as established only
-  above a threshold the first labelled sample sets.
+  above a threshold the first labelled sample sets. *Amended: the
+  labels are Jev's since #37, and #37 kept the threshold at 0.80.*
 - Labelling the sample gates the first report's classification tables.
   The counts and efficiency tables don't wait for it.
 
