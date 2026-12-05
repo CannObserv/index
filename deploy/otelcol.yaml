@@ -202,6 +202,9 @@ processors:
           - replace_all_patterns(attributes, "value", "(github_pat_)[A-Za-z0-9_]{20,}", "$${1}[REDACTED]")
           - replace_all_patterns(attributes, "value", "(sk-ant-)[A-Za-z0-9_-]{8,}", "$${1}[REDACTED]")
           - replace_all_patterns(attributes, "value", "(tskey-)[A-Za-z0-9_-]{8,}", "$${1}[REDACTED]")
+          # co-status's API key (#61): csk_ + token_urlsafe(32), whatever
+          # precedes it, such as rotate_key.py's --verify-old or a bare KEY=.
+          - replace_all_patterns(attributes, "value", "(csk_)[A-Za-z0-9_-]{20,}", "$${1}[REDACTED]")
           # api-key, api_key or apikey, as a header, a dict entry or a query
           # parameter: the name, then quotes, then : or =, then the value.
           - >-

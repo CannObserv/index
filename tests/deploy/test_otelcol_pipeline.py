@@ -74,6 +74,11 @@ SECRETS = {
     "basic": "dXNlcjpwYXNz" + "d29yZDEyMw==",
     "authorization token": "1122334455" * 4,
     "gh with an underscore": "ghp_" + "ab_CD" * 8,
+    # #61: co-status's key, csk_ + token_urlsafe(32), in the two positions
+    # no name-based rule reaches (CannObserv/status#161). Not hex-only: hex
+    # after KEY= is the last rule's, and would pass without the csk_ rule.
+    "csk after --verify-old": "csk_" + "Vq3-_kR8" * 5 + "zZ9",
+    "csk after KEY=": "csk_" + "pL7_-Xw2" * 5 + "Mm4",
 }
 
 IDENTITY = {
@@ -302,6 +307,8 @@ BASH_SECRET_COMMAND = " ; ".join(
         f'curl -H "Authorization: Basic {SECRETS["basic"]}" https://a.example.test/keep-basic',
         f'curl -H "Authorization: token {SECRETS["authorization token"]}" https://a.example.test/keep-token',
         f"echo {SECRETS['gh with an underscore']}",
+        f"uv run scripts/rotate_key.py --verify-old {SECRETS['csk after --verify-old']}",
+        f"KEY={SECRETS['csk after KEY=']} run-keep-csk",
     ]
 )
 
@@ -893,6 +900,8 @@ def test_a_masked_command_keeps_what_the_report_reads(collector: Collector) -> N
         "https://a.example.test/keep-colon",
         "https://a.example.test/keep-basic",
         "https://a.example.test/keep-token",
+        "rotate_key.py --verify-old csk_[REDACTED]",
+        "KEY=csk_[REDACTED] run-keep-csk",
         "[REDACTED]",
     ):
         assert kept in command
