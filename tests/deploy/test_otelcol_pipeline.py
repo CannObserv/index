@@ -982,6 +982,11 @@ def test_the_exporter_leaves_the_archive_alone(tmp_path: Path) -> None:
 # image update that rewords one fails here, before it runs. The memory
 # limiter's line is load-timed (40 s at 4 parallel 4.8 MB exports), so it is
 # measured on #47, not here.
+#
+# Read here with `docker logs`, there with `journalctl -u otelcol -o cat`: the
+# same text, because otelcol-run.sh runs `docker run` attached and systemd
+# takes its output line for line (the live journal's lines had this shape,
+# 2026-12-05).
 CHECKIN = Path(__file__).resolve().parents[2] / "deploy" / "index-checkin.sh"
 
 
