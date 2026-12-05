@@ -1,6 +1,6 @@
 # Observing how the cohort uses the index
 
-**Status:** approved (approach A). D21 was recorded on 2026-11-20 (CannObserv/index#33); its row says where the build differs from § Collector, in storage and in what is kept. § Report → Confidence amended 2026-12-05 (#58): an external service labels the sample
+**Status:** approved (approach A). D21 was recorded on 2026-11-20 (CannObserv/index#33); its row says where the build differs from § Collector, in storage and in what is kept. § Report → Confidence amended 2026-12-05 (#58): an external service labels the sample, since #37, and may receive private repos' patterns
 **Amends:** [2026-09-11-shared-qdrant-vm-design.md](2026-09-11-shared-qdrant-vm-design.md), as D21
 **Output:** a suite of issues: this repo, gregoryfoster/skills, and each cohort repo
 
@@ -30,7 +30,8 @@ it, the only thing that needs watching is a link a repo **declares** in
    under the cohort's policy) separated from a grep standing in for a
    semantic question. "Confident" means agreement with a labelled sample
    is reported alongside every trend. The labeller is an external service
-   since #58's amendment (2026-12-05, § Report → Confidence).
+   since #37 (approved 2026-12-03; recorded 2026-12-05, #58, in § Report →
+   Confidence).
 3. **Efficiency:** per call (bytes returned, duration) and per user request
    (tokens, cache reads, estimated cost, duration), by path taken. The
    assumption that the index is cheaper is tested, not presumed. Grep may win
