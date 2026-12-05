@@ -1,6 +1,6 @@
 # Observing how the cohort uses the index
 
-**Status:** approved (approach A). D21 was recorded on 2026-11-20 (CannObserv/index#33); its row says where the build differs from § Collector, in storage and in what is kept
+**Status:** approved (approach A). D21 was recorded on 2026-11-20 (CannObserv/index#33); its row says where the build differs from § Collector, in storage and in what is kept. § Report → Confidence amended 2026-12-05 (#58): an external service labels the sample
 **Amends:** [2026-09-11-shared-qdrant-vm-design.md](2026-09-11-shared-qdrant-vm-design.md), as D21
 **Output:** a suite of issues: this repo, gregoryfoster/skills, and each cohort repo
 
@@ -28,8 +28,9 @@ it, the only thing that needs watching is a link a repo **declares** in
    look-alikes, cross-repo searches against sibling clones and fetches.
 2. **Greps told apart with stated confidence:** an exact-string grep (correct
    under the cohort's policy) separated from a grep standing in for a
-   semantic question. "Confident" means agreement with a hand-labelled sample
-   is reported alongside every trend.
+   semantic question. "Confident" means agreement with a labelled sample
+   is reported alongside every trend. The labeller is an external service
+   since #58's amendment (2026-12-05, § Report → Confidence).
 3. **Efficiency:** per call (bytes returned, duration) and per user request
    (tokens, cache reads, estimated cost, duration), by path taken. The
    assumption that the index is cheaper is tested, not presumed. Grep may win
@@ -251,15 +252,19 @@ precious.
    folds the labels in. The skill or procedure that drives that loop is the
    builder's to shape.
 
-**Confidence** (decided by the operator, 2026-11-04):
+**Confidence** (decided by the operator, 2026-11-04; amended 2026-12-05,
+#58, where marked):
 
 - **The operator hand-labels** a first sample of about 100–150 real
   grep-like calls, drawn from the pilot's and early rollout's data. A
   session model never labels the sample, or the check would grade the
-  model against itself.
+  model against itself. *Amended: an external service labels it, below.
+  A session model still never does.*
 - **The real sample stays on the host**, in git-ignored `data/`, never
   committed: this repo is public, and the calls carry private repos'
-  paths and terms that redaction doesn't catch.
+  paths and terms that redaction doesn't catch. *Amended: the labeller
+  is the one exception, below. Nothing from the sample is committed,
+  posted or quoted.*
 - **CI tests the rules** against synthetic, committed examples of each
   class. It cannot measure agreement on real traffic.
 - **Every report measures agreement** of the whole classifier (rules
@@ -268,6 +273,34 @@ precious.
   above a threshold the first labelled sample sets.
 - Labelling the sample gates the first report's classification tables.
   The counts and efficiency tables don't wait for it.
+
+*Amended 2026-12-05 (#58): the labeller.* #37 labelled the first sample
+this way, and the operator approved the method on #37 on 2026-12-03:
+
+- **TypeSafe Jev labels the sample** (`jev-1.14.0` for #37), an external
+  service, not the operator. The key is `TYPESAFE_API_KEY` in `.env`.
+  Nothing in this repo makes the call: the step isn't scripted.
+- **What leaves the host, to the labeller only.** For each sampled call:
+  its `tool_use_id` (an opaque id), its pattern or patterns with their
+  `-F`/`-w` flags, and context tags derived on the host from a fixed
+  vocabulary about the call's neighbours. No command text, no search
+  path, no prompt text, and no host or repo name goes. A pattern goes as
+  written, so whatever term or path fragment it holds goes with it.
+- **Private repos' data goes too** (decided by the operator, 2026-12-05).
+  The rollout's sample is drawn from every cohort VM, so private repos'
+  patterns, which are their own terms, reach the labeller. The operator
+  chose this over leaving private rows out and over labelling them by
+  hand.
+- **Only unanimous labels are kept.** Each call is asked 5 times, in
+  shuffled orders, and a label is kept only where all 5 agree. The rest
+  stay blank, and the report skips a blank label. #37 kept 92 of 120.
+- **The rest stays on the host,** in `data/`: the sample, what was sent
+  and the votes. The repo and issues carry counts, shapes and timings.
+- **The agreement is measured against Jev, not a human.** #37: 80 of 92
+  (0.87), Wilson 95% [0.79, 0.92], threshold 0.80 kept (operator,
+  2026-12-03). A 20-row human spot-check of Jev was planned and skipped.
+  So no trend reads as established on Jev's labels until a human
+  spot-check, or a human-labelled sample, is decided.
 
 **Efficiency:** per call, `tool_result_size_bytes` and `duration_ms` by
 tool and class. Per user request, sum `api_request` tokens (cache reads
@@ -311,10 +344,11 @@ block applies (the workspace-trust caveat), upgrade Claude Code if below
    telemetry half and 8.
 3. Markers log and its convention; first entry is "collection on".
 4. `scripts/usage_report.py`: counts, rule classifier, ambiguous loop,
-   agreement against the operator's on-host labels, efficiency tables,
+   agreement against the sample's on-host labels, efficiency tables,
    `data/` git-ignored. Synthetic rule fixtures in CI.
-4a. The operator labels the first sample (a task, not code), once
-   enough data exists. Gates 4's classification tables.
+4a. The first sample is labelled (a task, not code), once enough data
+   exists: by the operator as planned, by an external service as run
+   (#37; amended 2026-12-05, #58). Gates 4's classification tables.
 5. Store-side link check into the check-in.
 
 **gregoryfoster/skills** (issues, never commits):
@@ -359,8 +393,8 @@ configs are read within D18.
 - **Read sweep:** 3 Reads.
 - **Sampling:** uniform by seed (`--sample N --seed S`).
 - **Agreement:** a Wilson 95% interval. A trend is established when the
-  lower bound reaches 0.80, until the first labelled sample (#37) sets the
-  threshold.
+  lower bound reaches 0.80, the threshold #37 kept (operator,
+  2026-12-03).
 - **The labelling loop:** `data/ambiguous.csv` goes out, and
   `data/ambiguous-labels.csv` comes back.
 - **Layout:** `report.md` plus one CSV per table.
@@ -369,11 +403,14 @@ configs are read within D18.
   - #54's boundary is read by shape (`mcp_unidentified`, whose period's
     index count is a floor), not recorded as a marker.
 
-- **`data/` is regenerable except for its two label files,** the operator's
-  `labels.csv` and the model's `ambiguous-labels.csv`. A run never writes
-  either of them.
+- **`data/` is regenerable except for its labels and the labeller's
+  record:** `labels.csv` (the external labeller's since #37), the model's
+  `ambiguous-labels.csv`, and the labelling step's `jev-payload.json`,
+  `jev-votes.csv` and `jev-unsent.csv` (#58). A run never writes any of
+  them.
 - **The report doesn't count correct use as failure:** look-alikes and
   follow-ups are split by class, and the classification reads as provisional
-  until #37's labels establish a trend.
+  until a trend is established. Jev's labels alone can't establish one
+  (#58).
 
 Detail: `deploy/README.md`, "Usage report".

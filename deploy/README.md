@@ -741,9 +741,13 @@ full read with `free -m` in hand.
 **`data/` is git-ignored, `0700`, and each file is `0600`.** The design
 accepts the output in the checkout. The real calls stay there: never commit,
 post or quote them. Issue comments carry counts, shapes and timings only.
-Each run rewrites every file it writes, refusing to write through a symlink.
-It never touches `labels.csv` or `ambiguous-labels.csv`. `label-sample.csv`
-stays until the next `--sample`.
+**The one exception is the labeller** (2026-12-05, #58): it receives each
+sampled call's `tool_use_id`, patterns with their flags, and context tags,
+from every cohort repo, private ones included. Nothing else goes ("The
+sample's labels", below). Each run rewrites every file it writes, refusing
+to write through a symlink. It never touches `labels.csv`,
+`ambiguous-labels.csv` or the `jev-*` files. `label-sample.csv` stays until
+the next `--sample`.
 
 | File | Holds | Text from the calls? |
 |---|---|---|
@@ -752,7 +756,10 @@ stays until the next `--sample`.
 | `classification.csv` | grep-like calls by class, `rules` and `final` passes, `all` and per period | no |
 | `efficiency_calls.csv`, `efficiency_requests.csv` | per call, by tool and class; per `prompt.id`, by path (index-only, grep-only, both, neither, and `unidentified` for a request with an `mcp_tool` call of unknown server) | no |
 | `ambiguous.csv` | what the rules left ambiguous and no model label resolves, each with its `prompt.id`'s other calls | **yes** |
-| `label-sample.csv` | `--sample N`: grep-like calls drawn by `--seed`, unlabelled, for the operator | **yes** |
+| `label-sample.csv` | `--sample N`: grep-like calls drawn by `--seed`, unlabelled, for the labeller | **yes** |
+| `jev-payload.json` | the labelling step's, not a run's: what was sent to the labeller | **yes**: patterns |
+| `jev-votes.csv` | the labelling step's: the votes for each class per `tool_use_id`, and Jev's label | no |
+| `jev-unsent.csv` | the labelling step's: calls not sent, with why | no |
 
 **Read it this way:**
 - **Periods** split at `docs/usage-markers.json`'s reach for the host or the
@@ -794,10 +801,19 @@ stays until the next `--sample`.
    `label` (`exact` or `semantic`; other columns are ignored).
 3. The next run folds the labels in.
 
-**The operator's labels (#37):**
+**The sample's labels** (#37; amended 2026-12-05, #58: the design's
+§ Report → Confidence). Planned as the operator's, by hand. As run:
 1. Run with `--sample N`.
-2. Label `label-sample.csv` by hand.
+2. TypeSafe Jev, an external service, labels `label-sample.csv`. It gets
+   only each call's `tool_use_id`, patterns with their `-F`/`-w` flags,
+   and context tags derived on the host (`jev-payload.json`). A pattern
+   goes as written, whatever term or path fragment it holds. Each call
+   is asked 5 times in shuffled orders, and a label is kept only where
+   all 5 agree (`jev-votes.csv`). The rest stay blank.
 3. Save it as `data/labels.csv`.
+
+No script in this repo makes the call. The key is `TYPESAFE_API_KEY` in
+`.env`. Private repos' calls go to Jev too (operator, 2026-12-05).
 
 **Agreement.** Every run then measures the whole classifier against those
 labels:
@@ -806,13 +822,16 @@ labels:
   disagreement.
 
 A trend is established only when the lower bound reaches
-`--agreement-threshold`. It's 0.80 until #37 sets it. A session model never
-labels `labels.csv`.
+`--agreement-threshold`: 0.80, which #37 kept (operator, 2026-12-03). A
+session model never labels `labels.csv`. Jev does, so the agreement is
+against Jev, not a human. No trend reads as established on it until a human
+spot-check of Jev, or a human-labelled sample, is decided (#58).
 
 Exits 0; 1 when no record was read (a refused `sudo` reads as none); 64 on a
 usage error: a bad argument; a bad label, markers or cohort file; an input
 file it can't read; an `--out` it can't write; or a run as root. A label file names each `tool_use_id` once, as `exact` or
-`semantic`. A BOM is fine.
+`semantic`. A row with a blank label is skipped, and columns other than
+`tool_use_id` and `label` are ignored. A BOM is fine.
 
 ## Qdrant upgrade
 
