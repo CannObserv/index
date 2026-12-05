@@ -1008,6 +1008,7 @@ def _heard(logs: str) -> dict[str, int]:
         ]
     )
     out = subprocess.run(["bash", "-c", script], input=logs, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
     write, memory = out.stdout.split()
     return {"write": int(write), "memory": int(memory)}
 
