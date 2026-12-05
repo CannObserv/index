@@ -21,10 +21,10 @@ set -euo pipefail
 DIR=/var/lib/otelcol
 ARCHIVE="$DIR/archive"
 KEEP_DAYS=90
-# 1 GiB. The design's estimate is 5-10 MB a day uncompressed for the cohort
-# and about a tenth of that compressed: 45-90 MB for 90 days. So this is some
-# 11 times the high end, and under a fifth of the 5.4 GB that `/` had left to
-# its 80% alert on 2026-11-20. index-checkin.sh reports at half of it.
+# 1 GiB. The pilot puts ten VMs over 90 days at about 140-220 MB on disk
+# (deploy/README.md, "Sizes", #34), so this is 5-8 times that, and under a
+# fifth of the 5.4 GB that `/` had left to its 80% alert on 2026-11-20.
+# index-checkin.sh reports at half of it.
 CAP_BYTES=$(( 1024 * 1024 * 1024 ))
 
 # The exporter creates its files 644. What is created here is 600, and a

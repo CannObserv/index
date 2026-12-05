@@ -34,6 +34,7 @@ holds them against a live client.
 """
 
 import json
+import subprocess
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -971,3 +972,78 @@ def test_the_exporter_leaves_the_archive_alone(tmp_path: Path) -> None:
         rotated = [n for n in names if n.startswith("events-") and n.endswith("-size.jsonl")]
         assert len(rotated) >= 2, names
         assert sorted(started.files("archive")) == sorted(a.split("/")[1] for a in archived)
+
+
+# What the check-in hears of a refusal (#47). The collector answers an empty
+# export without running the pipeline, so `otel:collector` proves the
+# listener, not the write. The refusals are heard in its journal instead, by
+# patterns that are lines of index-checkin.sh. These provoke two of them on
+# this image and match the check-in's own lines against what it logged: an
+# image update that rewords one fails here, before it runs. The memory
+# limiter's line is load-timed (40 s at 4 parallel 4.8 MB exports), so it is
+# measured on #47, not here.
+CHECKIN = Path(__file__).resolve().parents[2] / "deploy" / "index-checkin.sh"
+
+
+def _heard(logs: str) -> dict[str, int]:
+    """How many of ``logs``' lines each of the check-in's patterns matches,
+    run by bash from the script's own assignments."""
+    lines = [
+        ln
+        for ln in CHECKIN.read_text().splitlines()
+        if ln.startswith(("OTEL_WRITE=", "OTEL_MEMORY="))
+    ]
+    assert len(lines) == 2, "the check-in's patterns moved"
+    script = "\n".join(
+        [
+            *lines,
+            "logs=$(cat)",
+            'grep -cE "$OTEL_WRITE" <<< "$logs" || true',
+            'grep -cE "$OTEL_MEMORY" <<< "$logs" || true',
+        ]
+    )
+    out = subprocess.run(["bash", "-c", script], input=logs, capture_output=True, text=True)
+    write, memory = out.stdout.split()
+    return {"write": int(write), "memory": int(memory)}
+
+
+def _over_a_file() -> dict:
+    """1,000 Bash records at the cut: 9.5 MB to write, over the 8 MB file."""
+    full = _json(full_command="y" * 5000)
+    return _logs(
+        *[
+            _tool_result("Bash", f"over-{n}", tool_parameters=full, tool_input=full)
+            for n in range(1000)
+        ]
+    )
+
+
+def test_a_running_collector_logs_nothing_the_checkin_hears(collector: Collector) -> None:
+    """The whole corpus, written: a start and a day's kinds of export are no
+    finding."""
+    assert _heard(collector.logs()) == {"write": 0, "memory": 0}
+
+
+def test_an_export_over_a_file_is_refused_and_heard(tmp_path: Path) -> None:
+    with running(tmp_path) as started:
+        status, answer = started.post("logs", _over_a_file())
+        assert status == 503, answer
+        assert "exceeds maximum file size" in answer
+        time.sleep(1)
+        assert _heard(started.logs()) == {"write": 1, "memory": 0}
+        assert started.raw(EVENTS) == ""
+
+
+def test_an_unwritable_directory_is_refused_and_heard(tmp_path: Path) -> None:
+    """Root with no capability obeys the owner's bits: 0500 is unwritable to
+    the container, as a full or read-only disk would be."""
+    with running(tmp_path) as started:
+        subprocess.run(["sudo", "-n", "chmod", "500", str(started.data)], check=True)
+        try:
+            status, answer = started.post("logs", _logs(_tool_result("Grep", "unwritable")))
+        finally:
+            subprocess.run(["sudo", "-n", "chmod", "700", str(started.data)], check=True)
+        assert status == 503, answer
+        assert "permission denied" in answer
+        time.sleep(1)
+        assert _heard(started.logs()) == {"write": 1, "memory": 0}

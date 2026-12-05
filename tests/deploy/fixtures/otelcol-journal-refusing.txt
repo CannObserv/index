@@ -1,0 +1,263 @@
+2026-12-05T05:18:36.914Z	error	internal/base_exporter.go:143	Exporting failed. Rejecting data.	{"resource": {"service.instance.id": "bcc5c611-beed-45ec-af5d-0c27cd235595", "service.name": "otelcol-contrib", "service.version": "0.165.0"}, "otelcol.component.id": "file/events", "otelcol.component.kind": "exporter", "otelcol.signal": "logs", "error": "write /var/lib/otelcol/events.jsonl: no space left on device", "rejected_items": 60}
+go.opentelemetry.io/collector/exporter/exporterhelper/internal.(*BaseExporter).Send
+	go.opentelemetry.io/collector/exporter/exporterhelper@v0.165.0/internal/base_exporter.go:143
+go.opentelemetry.io/collector/exporter/exporterhelper/internal.newConsumeLogs.func1
+	go.opentelemetry.io/collector/exporter/exporterhelper@v0.165.0/internal/new_request.go:70
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/internal/fanoutconsumer.(*logsConsumer).ConsumeLogs
+	go.opentelemetry.io/collector/internal/fanoutconsumer@v0.165.0/logs.go:62
+go.opentelemetry.io/collector/receiver/otlpreceiver/internal/logs.(*Receiver).Export
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/internal/logs/otlp.go:41
+go.opentelemetry.io/collector/receiver/otlpreceiver.handleLogs
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/otlphttp.go:109
+go.opentelemetry.io/collector/receiver/otlpreceiver.(*otlpReceiver).startHTTPServer.func3
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/otlp.go:177
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+net/http.(*ServeMux).ServeHTTP
+	net/http/server.go:2923
+go.opentelemetry.io/collector/config/confighttp.(*decompressor).ServeHTTP
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/compression.go:336
+go.opentelemetry.io/collector/config/confighttp.maxRequestBodySizeInterceptor.func1
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/server.go:303
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.(*middleware).serveHTTP
+	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.72.0/handler.go:194
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewMiddleware.func2.1
+	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.72.0/handler.go:67
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+go.opentelemetry.io/collector/config/confighttp.(*clientInfoHandler).ServeHTTP
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/clientinfohandler.go:26
+net/http.serverHandler.ServeHTTP
+	net/http/server.go:3436
+net/http.(*conn).serve
+	net/http/server.go:2157
+2026-12-05T05:20:08.551Z	warn	memorylimiter@v0.165.0/memorylimiter.go:303	Memory usage is above soft limit. Refusing data.	{"resource": {"service.instance.id": "24c210f9-2ac1-4e71-b671-78c5f2704d33", "service.name": "otelcol-contrib", "service.version": "0.165.0"}, "otelcol.component.kind": "processor", "cur_mem_mib": 123}
+2026-12-05T05:20:16.602Z	warn	memorylimiter@v0.165.0/memorylimiter.go:284	Memory usage is above hard limit. Forcing a GC.	{"resource": {"service.instance.id": "24c210f9-2ac1-4e71-b671-78c5f2704d33", "service.name": "otelcol-contrib", "service.version": "0.165.0"}, "otelcol.component.kind": "processor", "cur_mem_mib": 161}
+2026-12-05T05:18:24.019Z	error	internal/base_exporter.go:143	Exporting failed. Rejecting data.	{"resource": {"service.instance.id": "6e28dafc-478a-4370-8586-546bbf2ec84a", "service.name": "otelcol-contrib", "service.version": "0.165.0"}, "otelcol.component.id": "file/events", "otelcol.component.kind": "exporter", "otelcol.signal": "logs", "error": "can't open new logfile /var/lib/otelcol/events.jsonl: open /var/lib/otelcol/events.jsonl: permission denied", "rejected_items": 2}
+go.opentelemetry.io/collector/exporter/exporterhelper/internal.(*BaseExporter).Send
+	go.opentelemetry.io/collector/exporter/exporterhelper@v0.165.0/internal/base_exporter.go:143
+go.opentelemetry.io/collector/exporter/exporterhelper/internal.newConsumeLogs.func1
+	go.opentelemetry.io/collector/exporter/exporterhelper@v0.165.0/internal/new_request.go:70
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/internal/fanoutconsumer.(*logsConsumer).ConsumeLogs
+	go.opentelemetry.io/collector/internal/fanoutconsumer@v0.165.0/logs.go:62
+go.opentelemetry.io/collector/receiver/otlpreceiver/internal/logs.(*Receiver).Export
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/internal/logs/otlp.go:41
+go.opentelemetry.io/collector/receiver/otlpreceiver.handleLogs
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/otlphttp.go:109
+go.opentelemetry.io/collector/receiver/otlpreceiver.(*otlpReceiver).startHTTPServer.func3
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/otlp.go:177
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+net/http.(*ServeMux).ServeHTTP
+	net/http/server.go:2923
+go.opentelemetry.io/collector/config/confighttp.(*decompressor).ServeHTTP
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/compression.go:336
+go.opentelemetry.io/collector/config/confighttp.maxRequestBodySizeInterceptor.func1
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/server.go:303
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.(*middleware).serveHTTP
+	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.72.0/handler.go:194
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewMiddleware.func2.1
+	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.72.0/handler.go:67
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+go.opentelemetry.io/collector/config/confighttp.(*clientInfoHandler).ServeHTTP
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/clientinfohandler.go:26
+net/http.serverHandler.ServeHTTP
+	net/http/server.go:3436
+net/http.(*conn).serve
+	net/http/server.go:2157
+2026-12-05T05:19:10.594Z	error	internal/base_exporter.go:143	Exporting failed. Rejecting data.	{"resource": {"service.instance.id": "c406f50a-67e8-4beb-9134-b082886f0999", "service.name": "otelcol-contrib", "service.version": "0.165.0"}, "otelcol.component.id": "file/events", "otelcol.component.kind": "exporter", "otelcol.signal": "logs", "error": "size rotation failed: can't rename log file: rename /var/lib/otelcol/events.jsonl /var/lib/otelcol/events-2026-12-05T05-19-10.594-size.jsonl: permission denied", "rejected_items": 200}
+go.opentelemetry.io/collector/exporter/exporterhelper/internal.(*BaseExporter).Send
+	go.opentelemetry.io/collector/exporter/exporterhelper@v0.165.0/internal/base_exporter.go:143
+go.opentelemetry.io/collector/exporter/exporterhelper/internal.newConsumeLogs.func1
+	go.opentelemetry.io/collector/exporter/exporterhelper@v0.165.0/internal/new_request.go:70
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/internal/fanoutconsumer.(*logsConsumer).ConsumeLogs
+	go.opentelemetry.io/collector/internal/fanoutconsumer@v0.165.0/logs.go:62
+go.opentelemetry.io/collector/receiver/otlpreceiver/internal/logs.(*Receiver).Export
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/internal/logs/otlp.go:41
+go.opentelemetry.io/collector/receiver/otlpreceiver.handleLogs
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/otlphttp.go:109
+go.opentelemetry.io/collector/receiver/otlpreceiver.(*otlpReceiver).startHTTPServer.func3
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/otlp.go:177
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+net/http.(*ServeMux).ServeHTTP
+	net/http/server.go:2923
+go.opentelemetry.io/collector/config/confighttp.(*decompressor).ServeHTTP
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/compression.go:336
+go.opentelemetry.io/collector/config/confighttp.maxRequestBodySizeInterceptor.func1
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/server.go:303
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.(*middleware).serveHTTP
+	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.72.0/handler.go:194
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewMiddleware.func2.1
+	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.72.0/handler.go:67
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+go.opentelemetry.io/collector/config/confighttp.(*clientInfoHandler).ServeHTTP
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/clientinfohandler.go:26
+net/http.serverHandler.ServeHTTP
+	net/http/server.go:3436
+net/http.(*conn).serve
+	net/http/server.go:2157
+2026-12-05T05:20:18.493Z	warn	memorylimiter@v0.165.0/memorylimiter.go:303	Memory usage is above soft limit. Refusing data.	{"resource": {"service.instance.id": "24c210f9-2ac1-4e71-b671-78c5f2704d33", "service.name": "otelcol-contrib", "service.version": "0.165.0"}, "otelcol.component.kind": "processor", "cur_mem_mib": 127}
+2026-12-05T05:18:17.976Z	error	internal/base_exporter.go:143	Exporting failed. Rejecting data.	{"resource": {"service.instance.id": "0ec979f0-6e6e-4429-9c59-dffb0d900dee", "service.name": "otelcol-contrib", "service.version": "0.165.0"}, "otelcol.component.id": "file/events", "otelcol.component.kind": "exporter", "otelcol.signal": "logs", "error": "write length 9500154 exceeds maximum file size 8388608", "rejected_items": 1000}
+go.opentelemetry.io/collector/exporter/exporterhelper/internal.(*BaseExporter).Send
+	go.opentelemetry.io/collector/exporter/exporterhelper@v0.165.0/internal/base_exporter.go:143
+go.opentelemetry.io/collector/exporter/exporterhelper/internal.newConsumeLogs.func1
+	go.opentelemetry.io/collector/exporter/exporterhelper@v0.165.0/internal/new_request.go:70
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/processor/processorhelper.NewLogs.func1
+	go.opentelemetry.io/collector/processor/processorhelper@v0.165.0/logs.go:71
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/service/internal/refconsumer.refLogs.ConsumeLogs
+	go.opentelemetry.io/collector/service@v0.165.0/internal/refconsumer/logs.go:30
+go.opentelemetry.io/collector/consumer.ConsumeLogsFunc.ConsumeLogs
+	go.opentelemetry.io/collector/consumer@v1.71.0/logs.go:27
+go.opentelemetry.io/collector/internal/fanoutconsumer.(*logsConsumer).ConsumeLogs
+	go.opentelemetry.io/collector/internal/fanoutconsumer@v0.165.0/logs.go:62
+go.opentelemetry.io/collector/receiver/otlpreceiver/internal/logs.(*Receiver).Export
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/internal/logs/otlp.go:41
+go.opentelemetry.io/collector/receiver/otlpreceiver.handleLogs
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/otlphttp.go:109
+go.opentelemetry.io/collector/receiver/otlpreceiver.(*otlpReceiver).startHTTPServer.func3
+	go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0/otlp.go:177
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+net/http.(*ServeMux).ServeHTTP
+	net/http/server.go:2923
+go.opentelemetry.io/collector/config/confighttp.(*decompressor).ServeHTTP
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/compression.go:336
+go.opentelemetry.io/collector/config/confighttp.maxRequestBodySizeInterceptor.func1
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/server.go:303
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.(*middleware).serveHTTP
+	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.72.0/handler.go:194
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewMiddleware.func2.1
+	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.72.0/handler.go:67
+net/http.HandlerFunc.ServeHTTP
+	net/http/server.go:2358
+go.opentelemetry.io/collector/config/confighttp.(*clientInfoHandler).ServeHTTP
+	go.opentelemetry.io/collector/config/confighttp@v1.71.0/clientinfohandler.go:26
+net/http.serverHandler.ServeHTTP
+	net/http/server.go:3436
+net/http.(*conn).serve
+	net/http/server.go:2157

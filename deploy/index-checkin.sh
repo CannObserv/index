@@ -39,11 +39,13 @@ QHOST="${QURL#https://}"
 # co-status sends no *cleared* for the set it replaces (its spec, F2).
 # Counted here, not after (#48): the findings are one line, so `grep -c`
 # over them was never more than 1. Not `((count++))`, which returns 1 from 0:
-# under `set -e` the first finding would end the script.
-findings="" fault="" count=0
+# under `set -e` the first finding would end the script. `names` is the same
+# list, unquoted, for the journal line (#59).
+findings="" fault="" names="" count=0
 add() {
   findings="${findings}${findings:+,}{\"check\":\"$1\",\"subject\":\"$2\",\"message\":\"$3\"}"
   fault="${fault}${fault:+,}\"$1:$2\""
+  names="${names}${names:+,}$1:$2"
   count=$(( count + 1 ))
 }
 
@@ -138,10 +140,50 @@ ocode=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
   -H 'Content-Type: application/json' -d '{}' "http://${ADDR}:4318/v1/logs") || true
 [ "$ocode" = "200" ] || add otel collector "empty export returned ${ocode:-nothing}"
 
+# That proves the listener, not the write (#47): an empty export is answered
+# without running the pipeline. What the collector refused is in its
+# journal, measured on the pinned image by provoking each refusal. Every
+# line is priority 6, whatever its level (`docker run` attached: stdout), so
+# the level is matched in the text: `<UTC>\t<level>\t<caller>\t<message>\t{…}`.
+# By level and message, never the caller's line number, which an image
+# update moves. test_otelcol_pipeline.py provokes them on the image again.
+# - otel:write: one `error` header per export the exporter refused, its
+#   client answered 503: the disk full, the directory unwritable, a rotation
+#   that can't rename, one export over a file (8 MB). The 64 stack-trace
+#   lines after it carry no level, and match nothing.
+# - otel:memory: one `warn` when the memory limiter starts refusing, not per
+#   export it refuses (9 lines for 145 refused, measured): a count of spells.
+#   Its hard-limit GC and back-off lines are `warn` too, and refuse nothing.
+# 11 minutes: the timer's starts can be over 10 apart, and an overlap only
+# hears a line twice. Filtered as it is read, so a flood of stack traces
+# never sits in a variable. A read that fails or hangs is the check broken,
+# and heard; bounded, as the unit has no start timeout.
+OTEL_WRITE=$'\terror\t[^\t]*\tExporting failed\\. Rejecting data\\.\t'
+OTEL_MEMORY=$'\twarn\tmemorylimiter@[^\t]*\tMemory usage is above soft limit\\. Refusing data\\.\t'
+jrc=0
+ojournal=$(timeout -k 5 30 journalctl -u otelcol --since -11min -o cat --no-pager \
+  | { grep -E "${OTEL_WRITE}|${OTEL_MEMORY}" || true; }) || jrc=$?
+if [ "$jrc" -ne 0 ]; then
+  add otel journal "journal read exited ${jrc}"
+else
+  nwrite=$(grep -cE "$OTEL_WRITE" <<< "$ojournal") || true
+  if [ "$nwrite" -gt 0 ]; then
+    # The last refusal's `error`, as text a hand-built JSON string can hold.
+    why=$(grep -E "$OTEL_WRITE" <<< "$ojournal" | tail -n 1 \
+      | sed -n 's/.*"error": "\([^"]*\)".*/\1/p' | tr -d '\n' \
+      | tr -c '[:print:]' '?' | tr '"\\' '??' | cut -c 1-200)
+    add otel write "${nwrite} export(s) refused in 11 min, the last: ${why:-no error given}"
+  fi
+  nmemory=$(grep -cE "$OTEL_MEMORY" <<< "$ojournal") || true
+  [ "$nmemory" -eq 0 ] \
+    || add otel memory "the memory limiter began refusing data ${nmemory} time(s) in 11 min"
+fi
+
 # Its files. otelcol-retention.sh holds the directory to 1 GiB by deleting
-# the oldest: half of that is over five times the design's estimate for 90 days,
-# so a flooding client or a wrong estimate is heard before anything is
-# deleted. This isn't `/`'s headroom, which stays the disk GC's (below).
+# the oldest: half of that is over twice the ~140-220 MB the pilot puts ten
+# VMs at for 90 days (deploy/README.md, "Sizes", #34), so a flooding client
+# is heard before anything is deleted. This isn't `/`'s headroom, which
+# stays the disk GC's (below).
 OTEL_BYTES_MAX=$(( 512 * 1024 * 1024 ))
 obytes=$(du -sb /var/lib/otelcol 2>/dev/null | cut -f1) || true
 [ "${obytes:-0}" -le "$OTEL_BYTES_MAX" ] \
@@ -170,12 +212,20 @@ payload=$(printf '{"status":"%s","variables":{"source":"co-index","finding_count
 # path, body and monitor id as notifier's; only the host and the key changed.
 # The credentials kept notifier's names through that switch, and took
 # co-status's once co-index had its own repo (#8).
-printf '%s' "$payload" | curl -sS --max-time 20 -X POST \
+#
+# The journal line names each finding (#59): once an alert clears, it is
+# all this host keeps of which one fired. Printed here, never in curl's
+# `-w`, which reads `%` as a variable. A failed send still prints its line,
+# 000, and then fails the run, as before.
+crc=0
+http=$(printf '%s' "$payload" | curl -sS --max-time 20 -X POST \
   "http://status:9000/api/v1/monitors/${STATUS_MONITOR_ID}/checkin" \
   -H @<(printf 'X-API-Key: %s\n' "$STATUS_API_KEY") \
   -H 'Content-Type: application/json' \
   --data-binary @- \
-  -o /tmp/index-checkin-resp.json -w "index-checkin: %{http_code} sent=${status} findings=${count}\n"
+  -o /tmp/index-checkin-resp.json -w '%{http_code}') || crc=$?
+printf 'index-checkin: %s sent=%s findings=%s%s\n' "${http:-000}" "$status" "$count" "${names:+ [${names}]}"
+[ "$crc" -eq 0 ] || exit "$crc"
 
 python3 -c "import json;d=json.load(open('/tmp/index-checkin-resp.json'));print('next_deadline_at',d.get('next_deadline_at'))" 2>/dev/null || true
 rm -f /tmp/index-checkin-resp.json

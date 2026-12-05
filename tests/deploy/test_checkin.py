@@ -37,6 +37,22 @@ are co-status's credentials, so they are named for it: ``STATUS_API_KEY`` and
   before the cap deletes anything. ``otel:retention``: that run hasn't
   succeeded in 36 hours, which would otherwise end the 90-day prune silently.
 
+- **What the collector refused (#47).** The empty export proves the
+  listener, not the write, so the check-in reads ``journalctl -u otelcol``
+  for the last 11 minutes. ``otel:write``: the exporter's ``error`` header,
+  one per refused export. ``otel:memory``: the memory limiter's ``warn``,
+  once a spell. By level and message, never by any ``warn``: the limiter's
+  hard-limit GC is ``warn`` and refuses nothing. A read that fails is
+  ``otel:journal``, heard. ``fixtures/otelcol-journal-quiet.txt`` is the live
+  collector's restart of 2026-12-05T04:33Z plus the limiter's non-refusing
+  lines; ``fixtures/otelcol-journal-refusing.txt`` is the four exporter
+  refusals (disk full, directory unwritable, a rotation that can't rename,
+  an export over 8 MB), each with its whole stack trace, and two of the
+  limiter's, all provoked on the pinned image (#47, 2026-12-05).
+
+- **The journal line names each finding (#59)**, in the fault's order:
+  once an alert clears it is all this host keeps of which one fired.
+
 - **The cohort's declared links (#38).** ``link-check.py`` exits 1 with one
   ``subject<TAB>message`` line per finding, each the ``links:<subject>``
   finding, in its order. Exit 2 is unknown, no finding: Qdrant didn't answer
@@ -142,6 +158,15 @@ def host(tmp_path: Path) -> Path:
         '[[ -z ${STUB_LINKS_OUT:-} ]] || printf "%b\\n" "$STUB_LINKS_OUT"\n'
         'exit "${STUB_LINKS_EXIT:-0}"\n',
     )
+    # Logs its argv, prints the file STUB_JOURNAL names (nothing without
+    # one), exits STUB_JOURNAL_EXIT (0). Always on PATH: on co-index the
+    # real journalctl would read the live collector's journal.
+    _stub(
+        bin_dir / "journalctl",
+        'printf "%s\\n" "$*" >> "$CURL_LOG.journal"\n'
+        '[[ -z ${STUB_JOURNAL:-} ]] || cat "$STUB_JOURNAL"\n'
+        'exit "${STUB_JOURNAL_EXIT:-0}"\n',
+    )
     # One line per call in each log: its argv as `ps` shows it, and what it
     # was sent, with each `-H @file` read. Plus any credential name it was
     # handed in its environment. The check-in's body arrives on stdin, and is
@@ -167,13 +192,15 @@ def host(tmp_path: Path) -> Path:
         'if [[ " $* " == *":4318/"* && -n ${STUB_OTEL:-} ]]; then\n'
         '  printf "%s" "${STUB_OTEL%%:*}"; exit "${STUB_OTEL##*:}"\n'
         "fi\n"
+        # co-status takes every check-in: 202, curl's -w alone.
+        'if [[ " $* " == *"/checkin"* ]]; then printf 202; exit 0; fi\n'
         "[[ -n ${STUB_HEALTHY:-} ]] || exit 0\n"
         'if [[ " $* " == *"/api/tags"* ]]; then\n'
         '  out=; prev=; for a in "$@"; do [[ $prev != -o ]] || out=$a; prev=$a; done\n'
         '  echo \'{"models":[{"name":"nomic-embed-text:latest"}]}\' > "$out"\n'
         'elif [[ " $* " == *":4318/"* ]]; then\n'
         "  printf 200\n"
-        'elif [[ " $* " == *"%{http_code}"* && " $* " != *"/checkin"* ]]; then\n'
+        'elif [[ " $* " == *"%{http_code}"* ]]; then\n'
         '  [[ " ${sent[*]} " == *"api-key: "* ]] && printf 200 || printf 401\n'
         "fi\n",
     )
@@ -439,19 +466,158 @@ def test_a_healthy_host_sends_ok_with_an_empty_fault(host: Path) -> None:
     assert body["metadata"] == {"fault": []}
 
 
+def _journal_line(result: subprocess.CompletedProcess[str]) -> str:
+    [line] = [ln for ln in result.stdout.splitlines() if ln.startswith("index-checkin: ")]
+    return line
+
+
 def test_two_findings_are_counted_as_two(host: Path) -> None:
     """#48: ``grep -c`` counted lines, and the findings are one line, so the
     count and the journal's ``findings=N`` were never more than 1. Measured
-    on 2026-11-20 with exactly these two. The journal line is curl's ``-w``
-    format, read from its argv: the stub doesn't print it."""
+    on 2026-11-20 with exactly these two."""
     _write(host, "status.env", STATUS_ENV)
     _expires_in(host, 5)
-    assert _run(host, healthy=True, STUB_OTEL="000:7").returncode == 0
+    result = _run(host, healthy=True, STUB_OTEL="000:7")
+    assert result.returncode == 0
     body = _body(host)
     assert body["metadata"]["fault"] == ["tls:cert", "otel:collector"], "the control"
     assert body["variables"]["finding_count"] == 2
+    assert "sent=alert findings=2 " in _journal_line(result)
+
+
+def test_the_journal_line_names_each_finding(host: Path) -> None:
+    """#59: once an alert clears, the journal is all this host keeps of it.
+    The pilot's three alerts carried a count alone, and one of them could
+    not be attributed at all. The names are the fault's, in its order."""
+    _write(host, "status.env", STATUS_ENV)
+    _expires_in(host, 5)
+    result = _run(host, healthy=True, STUB_OTEL="000:7")
+    assert result.returncode == 0
+    assert _journal_line(result) == (
+        "index-checkin: 202 sent=alert findings=2 [tls:cert,otel:collector]"
+    )
+
+
+def test_a_healthy_journal_line_names_nothing(host: Path) -> None:
+    _write(host, "status.env", STATUS_ENV)
+    result = _run(host, healthy=True)
+    assert result.returncode == 0
+    assert _journal_line(result) == "index-checkin: 202 sent=ok findings=0"
+
+
+def test_the_names_stay_out_of_curls_format(host: Path) -> None:
+    """curl reads ``%`` in ``-w`` as a variable. No name holds one today,
+    since link-check.py's subjects are ``[A-Za-z0-9._/-]``, but that is a
+    guarantee another file keeps. Out of the format, it needn't be."""
+    _write(host, "status.env", STATUS_ENV)
+    _expires_in(host, 5)
+    assert _run(host, healthy=True).returncode == 0
     [argv] = [c for c in (host / "curl.log").read_text().splitlines() if "/checkin" in c]
-    assert "sent=alert findings=2" in argv
+    assert "tls:cert" not in argv
+    assert "sent=" not in argv
+
+
+FIXTURES = Path(__file__).parent / "fixtures"
+# journalctl -u otelcol -o cat, as the module's docstring says.
+QUIET = FIXTURES / "otelcol-journal-quiet.txt"
+REFUSING = FIXTURES / "otelcol-journal-refusing.txt"
+
+
+def _journal_calls(host: Path) -> list[str]:
+    log = host / "curl.log.journal"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def test_the_collectors_journal_is_read_since_the_last_tick(host: Path) -> None:
+    """``OnUnitActiveSec=10min`` with ``AccuracySec=30s``, plus the run's own
+    length: starts can be more than 10 minutes apart. 11 overlaps them, so a
+    line can be heard twice and is never missed."""
+    _write(host, "status.env", STATUS_ENV)
+    assert _run(host, healthy=True).returncode == 0
+    assert _journal_calls(host) == ["-u otelcol --since -11min -o cat --no-pager"]
+
+
+def test_the_journal_read_is_bounded() -> None:
+    """The unit has no start timeout, so a journal read that hangs would
+    silence the whole check-in."""
+    [line] = [
+        ln
+        for ln in SCRIPT.read_text().splitlines()
+        if "journalctl" in ln and not ln.lstrip().startswith("#")
+    ]
+    assert re.search(r"timeout (-k \d+ )?\d+ journalctl -u otelcol ", line), line
+
+
+def test_a_quiet_collector_is_no_finding(host: Path) -> None:
+    """A restart's lines, OTTL's notices among them, and the memory
+    limiter's lines that refuse nothing: its hard-limit GC and its back-off
+    are ``warn``, and neither is a refusal (Q1 (a), not any warn)."""
+    _write(host, "status.env", STATUS_ENV)
+    assert "\twarn\t" in QUIET.read_text(), "the control: warn lines that refuse nothing"
+    result = _run(host, healthy=True, STUB_JOURNAL=str(QUIET))
+    assert result.returncode == 0, result.stderr
+    assert _fault(host) == []
+
+
+def test_a_refused_write_is_the_otel_write_finding(host: Path) -> None:
+    """Each export the exporter refuses logs one ``error`` header, and its
+    client gets 503: the disk full, the directory unwritable, a rotation
+    that can't rename, one export over a file. The count is the window's,
+    and the message ends with the last one's ``error``."""
+    _write(host, "status.env", STATUS_ENV)
+    result = _run(host, healthy=True, STUB_JOURNAL=str(REFUSING))
+    assert result.returncode == 0, result.stderr
+    assert _fault(host) == ["otel:write", "otel:memory"]
+    message = _finding(host, "otel:write")["message"]
+    assert message.startswith("4 export(s) refused in 11 min"), message
+    assert message.endswith("write length 9500154 exceeds maximum file size 8388608"), message
+
+
+def test_the_memory_limiter_refusing_is_the_otel_memory_finding(host: Path) -> None:
+    """It logs when it starts refusing, not per export: 9 lines for 145
+    refused exports, measured. So the count is spells, not exports."""
+    _write(host, "status.env", STATUS_ENV)
+    assert _run(host, healthy=True, STUB_JOURNAL=str(REFUSING)).returncode == 0
+    message = _finding(host, "otel:memory")["message"]
+    assert message == "the memory limiter began refusing data 2 time(s) in 11 min"
+
+
+def test_the_journal_findings_come_after_the_listener_and_before_the_files(host: Path) -> None:
+    _write(host, "status.env", STATUS_ENV)
+    _fill(host, _threshold() + MIB)
+    assert _run(host, healthy=True, STUB_OTEL="503:0", STUB_JOURNAL=str(REFUSING)).returncode == 0
+    assert _fault(host) == ["otel:collector", "otel:write", "otel:memory", "otel:bytes"]
+
+
+def test_an_error_text_cannot_break_the_body(host: Path, tmp_path: Path) -> None:
+    """The message is hand-built JSON. A quote, a backslash or a control
+    character from the collector's ``error`` goes as ``?``, and a long one
+    is cut."""
+    header = REFUSING.read_text().splitlines()[0]
+    odd = header.replace(
+        "write /var/lib/otelcol/events.jsonl: no space left on device",
+        'odd \\"quoted\\" \x01 ' + "x" * 400,
+    )
+    journal = tmp_path / "odd.txt"
+    journal.write_text(odd + "\n")
+    _write(host, "status.env", STATUS_ENV)
+    assert _run(host, healthy=True, STUB_JOURNAL=str(journal)).returncode == 0
+    message = _finding(host, "otel:write")["message"]  # _body parsed it
+    assert '"' not in message and "\\" not in message and "\x01" not in message
+    assert len(message) <= 300, len(message)
+
+
+@pytest.mark.parametrize("code", ["1", "124"], ids=["failed", "timed out"])
+def test_a_journal_read_that_fails_is_heard(host: Path, code: str) -> None:
+    """A check that can't read is broken, and a broken check is heard, as
+    ``links:check`` is. Never silence: that would read as a collector that
+    refused nothing."""
+    _write(host, "status.env", STATUS_ENV)
+    result = _run(host, healthy=True, STUB_JOURNAL_EXIT=code)
+    assert result.returncode == 0, result.stderr
+    assert _fault(host) == ["otel:journal"]
+    assert f"exited {code}" in _finding(host, "otel:journal")["message"]
+    assert len(_checkins(host)) == 1
 
 
 def test_the_count_is_the_number_of_findings(host: Path) -> None:
