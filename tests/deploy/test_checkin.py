@@ -193,6 +193,10 @@ def host(tmp_path: Path) -> Path:
         '  printf "%s" "${STUB_OTEL%%:*}"; exit "${STUB_OTEL##*:}"\n'
         "fi\n"
         # co-status takes every check-in: 202, curl's -w alone.
+        # STUB_CHECKIN_FAIL: a refused connection, 000 and exit 7, as real curl.
+        'if [[ " $* " == *"/checkin"* && -n ${STUB_CHECKIN_FAIL:-} ]]; then\n'
+        "  printf 000; exit 7\n"
+        "fi\n"
         'if [[ " $* " == *"/checkin"* ]]; then printf 202; exit 0; fi\n'
         "[[ -n ${STUB_HEALTHY:-} ]] || exit 0\n"
         'if [[ " $* " == *"/api/tags"* ]]; then\n'
@@ -496,6 +500,16 @@ def test_the_journal_line_names_each_finding(host: Path) -> None:
     assert _journal_line(result) == (
         "index-checkin: 202 sent=alert findings=2 [tls:cert,otel:collector]"
     )
+
+
+def test_a_failed_send_prints_its_line_and_fails_the_run(host: Path) -> None:
+    """The send is no longer the script's last pipeline under ``set -e``: it
+    is captured, so its failure is passed on by hand. Exit 0 here would read
+    as a healthy timer while co-status heard nothing."""
+    _write(host, "status.env", STATUS_ENV)
+    result = _run(host, healthy=True, STUB_CHECKIN_FAIL="1")
+    assert result.returncode == 7, result.stderr
+    assert _journal_line(result) == "index-checkin: 000 sent=ok findings=0"
 
 
 def test_a_healthy_journal_line_names_nothing(host: Path) -> None:
