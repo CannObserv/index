@@ -194,9 +194,16 @@ git pull --ff-only && uv sync --locked
 ```
 
 **Then the PR.** Once `main` holds a fixed version, the bot closes a security
-PR itself, as it closed #63. Read who closed it:
+PR itself, as it closed #63, when it marks the package's alerts fixed. Not at
+the push: read the PR only once no alert on `$P` is open, or `open` sends you
+to close it by hand.
 
 ```bash
+for _ in $(seq 60); do
+  [ -z "$(gh api "repos/CannObserv/index/dependabot/alerts?state=open&per_page=100" --paginate \
+    --jq ".[] | select(.dependency.package.name == \"$P\") | .number")" ] && break
+  sleep 10
+done
 gh api "repos/CannObserv/index/issues/$N" --jq '"\(.state) \(.closed_by.login // "-")"'
 ```
 
