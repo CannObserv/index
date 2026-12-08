@@ -103,11 +103,14 @@ def read_csv(path: Path) -> list[dict]:
 
 
 class FakeJev:
-    """Records each request; answers by a rule, as Jev's systemone endpoint does."""
+    """Records each request; answers by a rule, as Jev's systemone endpoint does.
+
+    ``choose(n, key, text)`` gets the request's index ``n``: it is the order
+    only while each order fits one request (40 calls or fewer)."""
 
     def __init__(self, choose=None, model=None, fail=None):
         self.requests: list[dict] = []
-        self.choose = choose or (lambda order, key, text: "exact")
+        self.choose = choose or (lambda n, key, text: "exact")
         self.model = model or ls.MODEL
         self.fail = fail  # a list of HTTPErrors to raise first
 
@@ -124,9 +127,9 @@ class FakeJev:
         if self.fail:
             raise self.fail.pop(0)
         doc = json.loads(body)
-        order = sum(1 for r in self.requests if r["data"] is not None) - 1
+        n = len(self.requests) - 1
         answers = {
-            k: {"choice": self.choose(order, k, doc["state"]["calls"][k]), "confidence": 0.9}
+            k: {"choice": self.choose(n, k, doc["state"]["calls"][k]), "confidence": 0.9}
             for k in doc["questions"]
         }
         reply = {"model": self.model, "answers": answers, "usage": {"input_tokens": 100}}
@@ -607,9 +610,9 @@ def test_a_label_is_kept_only_when_all_five_agree(tmp_path, jev, capsys) -> None
     rows = _five(3) + [row("ls | grep -v x")]
     split = "pattern1"
 
-    def choose(order, key, text):
+    def choose(n, key, text):  # one request per order here
         if split in text:
-            return "semantic" if order == 4 else "exact"
+            return "semantic" if n == 4 else "exact"
         return "semantic" if "pattern2" in text else "exact"
 
     jev.choose = choose
@@ -667,7 +670,7 @@ def test_a_reply_from_another_model_fails_the_run(tmp_path, jev, capsys) -> None
 
 
 def test_a_reply_without_a_label_fails_the_run(tmp_path, jev) -> None:
-    jev.choose = lambda order, key, text: "maybe"
+    jev.choose = lambda n, key, text: "maybe"
     out = tmp_path / "data"
     write_sample(out, [row("grep -rn retry src")])
     assert dry(out) == 0
