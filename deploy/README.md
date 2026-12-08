@@ -742,8 +742,8 @@ full read with `free -m` in hand.
 accepts the output in the checkout. The real calls stay there: never commit,
 post or quote them. Issue comments carry counts, shapes and timings only.
 **The one exception is the labeller** (2026-12-05, #58): it receives each
-sampled call's `tool_use_id`, patterns with their flags, and context tags,
-from every cohort repo, private ones included. Nothing else goes ("The
+sampled call's patterns with their flags, and context tags, from every
+cohort repo, private ones included. Nothing else goes ("The
 sample's labels", below). Each run rewrites every file it writes, refusing
 to write through a symlink. It never touches `labels.csv`,
 `ambiguous-labels.csv` or the `jev-*` files. `label-sample.csv` stays until
@@ -757,9 +757,10 @@ the next `--sample`.
 | `efficiency_calls.csv`, `efficiency_requests.csv` | per call, by tool and class; per `prompt.id`, by path (index-only, grep-only, both, neither, and `unidentified` for a request with an `mcp_tool` call of unknown server) | no |
 | `ambiguous.csv` | what the rules left ambiguous and no model label resolves, each with its `prompt.id`'s other calls | **yes** |
 | `label-sample.csv` | `--sample N`: grep-like calls drawn by `--seed`, unlabelled, for the labeller | **yes** |
-| `jev-payload.json` | the labelling step's, not a run's: what was sent to the labeller | **yes**: patterns |
-| `jev-votes.csv` | the labelling step's: the votes for each class per `tool_use_id`, and Jev's label | no |
-| `jev-unsent.csv` | the labelling step's: calls not sent, with why | no |
+| `jev-payload.json` | `label_sample.py --dry-run`, not a run: what may go to the labeller | **yes**: patterns |
+| `jev-unsent.csv` | `label_sample.py --dry-run`: calls held back, with why | no |
+| `jev-votes.csv` | `label_sample.py --send`: the votes for each class per `tool_use_id`, Jev's label if unanimous, the model | no |
+| `labels.csv` | `label_sample.py --send`: `label-sample.csv` labelled, plus `source` | **yes** |
 
 **Read it this way:**
 - **Periods** split at `docs/usage-markers.json`'s reach for the host or the
@@ -802,18 +803,64 @@ the next `--sample`.
 3. The next run folds the labels in.
 
 **The sample's labels** (#37; amended 2026-12-05, #58: the design's
-§ Report → Confidence). Planned as the operator's, by hand. As run:
-1. Run with `--sample N`.
-2. TypeSafe Jev, an external service, labels `label-sample.csv`. It gets
-   only each call's `tool_use_id`, patterns with their `-F`/`-w` flags,
-   and context tags derived on the host (`jev-payload.json`). A pattern
-   goes as written, whatever term or path fragment it holds. Each call
-   is asked 5 times in shuffled orders, and a label is kept only where
-   all 5 agree (`jev-votes.csv`). The rest stay blank.
-3. Save it as `data/labels.csv`.
+§ Report → Confidence; scripted by #62). TypeSafe Jev, an external service,
+labels `label-sample.csv`, as the checkout's user, never as root:
 
-No script in this repo makes the call. The key is `TYPESAFE_API_KEY` in
-`.env`. Private repos' calls go to Jev too (operator, 2026-12-05).
+```bash
+# first, a report run with --sample N (above)
+uv run scripts/label_sample.py --dry-run         # sends nothing
+# read data/jev-payload.json and data/jev-unsent.csv
+set -a; . ./.env; set +a
+uv run scripts/label_sample.py --send            # --force replaces labels.csv
+```
+
+1. **The dry run** writes `jev-payload.json`, every call that may leave,
+   and `jev-unsent.csv`, the calls held back with why. It needs no key.
+   Per call, only this leaves:
+   - its patterns, each with its binary and `-F`/`-w` flags (`grep -Fw`);
+   - a `find` or `Glob` pattern cut to its last path segment;
+   - its context tags, below.
+
+   No command text, search path, prompt text, host or repo name, or
+   `tool_use_id` goes. A call goes as `c<row>`. A pattern goes as written,
+   whatever term or path fragment it holds.
+2. **The send** rebuilds the payload and refuses unless it matches
+   `jev-payload.json`, so only what the dry run wrote can leave.
+   - It asks Jev, `jev-1.14.0` pinned (`MODEL`), about each call 5 times, in
+     shuffled orders (seeded), at most 40 calls a request.
+   - A reply naming another model fails the run.
+   - A label is kept only where all 5 agree.
+   - It writes `jev-votes.csv` and `labels.csv`: the sample's rows, plus
+     `source`. That's `jev` for a unanimous label, or `operator` with the
+     label blank, for split votes and unsent calls.
+   - It won't replace an existing `labels.csv` without `--force`, and it
+     checks before sending.
+   - Jev or a reply out of shape exits 1, and nothing is written.
+
+**The context tags** are derived on the host, from the call and from the
+calls before it in its `prompt.id` (`siblings`):
+
+| Tag | Means |
+|---|---|
+| `writes first in same command` | a stage before the call's first search writes: a redirection to a file (not `/dev/…`, not `2>&1`), `tee`, `sed -i`/`perl -i`, or a here-document, whose body may write anything. So the pattern may be text the command just wrote |
+| `after a file edit` | an earlier call in the prompt is `Edit`, `Write`, `MultiEdit` or `NotebookEdit` |
+| `after a semantic search` | an earlier call in the prompt went to the index |
+
+**A call stays home** in `jev-unsent.csv`, labelled by the operator, with
+its `why`:
+- `does not lex`: Bash that doesn't lex;
+- `no search`: only filters;
+- `pattern from a file`: `grep -f`;
+- `context unreadable`: `siblings` doesn't name `[this call]` once;
+- `not a search tool`;
+- `names its host or repo`: a pattern holds its row's host or repo name as
+  a word, case ignored;
+- `credential-shaped`: by key prefix.
+
+The key is `TYPESAFE_API_KEY` in `.env`: never an argument, and never
+printed. Private repos' calls go to Jev too (operator, 2026-12-05). Jev
+allows 80 requests and 100,000 tokens a second, and its `429` is retried
+after `retry-after`. #37's 120 calls took 41,400 input tokens over 5 orders.
 
 **Agreement.** Every run then measures the whole classifier against those
 labels:

@@ -23,7 +23,8 @@ overwrites):
   writes its labels to ``ambiguous-labels.csv`` (``tool_use_id,label``), which
   the next run folds in;
 - ``label-sample.csv`` with ``--sample N``: grep-like calls drawn by seed, for
-  the operator (#37), who saves them labelled as ``labels.csv``.
+  the labeller: ``label_sample.py`` (#62) labels them with TypeSafe Jev, as #37
+  did, into ``labels.csv``.
 
 The last two hold command and query text: they never leave ``data/``.
 Labels are ``exact`` or ``semantic``. Exits 0, 1 when no record was read, 64
@@ -424,34 +425,48 @@ def _split_operators(tok: str) -> list[str]:
     return out
 
 
+_WRITE_REDIRECTS = {">", ">>", ">|", "&>", "&>>", ">&"}
+
+
+def _writes_to_file(op: str, target: str) -> bool:
+    """An output redirection to a file: not a device, not a descriptor (``2>&1``)."""
+    if op not in _WRITE_REDIRECTS or target.startswith("/dev/"):
+        return False
+    return not (op == ">&" and (target.isdigit() or target == "-"))
+
+
 def _stages(tokens: list[str]):
-    """Yield each pipeline's stages: (argv, index in the pipeline, stdin from a file)."""
+    """Yield each pipeline's stages: (argv, index in the pipeline, stdin from a file,
+    output to a file)."""
     pipeline: list[list[str]] = [[]]
     redirect_in: list[bool] = [False]
+    redirect_out: list[bool] = [False]
 
     def flush():
         for i, argv in enumerate(pipeline):
             if argv:
-                yield argv, i, redirect_in[i]
+                yield argv, i, redirect_in[i], redirect_out[i]
 
-    skip = False
+    pending = None  # the redirection whose target is next
     for tok in tokens:
-        if skip:  # a redirection's target
-            skip = False
+        if pending is not None:
+            redirect_out[-1] |= _writes_to_file(pending, tok)
+            pending = None
             continue
         if tok in _SEPARATORS:
             yield from flush()
-            pipeline, redirect_in = [[]], [False]
+            pipeline, redirect_in, redirect_out = [[]], [False], [False]
         elif tok == "|" or tok == "|&":
             pipeline.append([])
             redirect_in.append(False)
+            redirect_out.append(False)
         elif tok in _REDIRECTS:
             argv = pipeline[-1]
             if argv and argv[-1].isdigit():
                 argv.pop()
             if tok in ("<", "<<<", "<>"):
                 redirect_in[-1] = True
-            skip = True
+            pending = tok
         else:
             pipeline[-1].append(tok)
     yield from flush()
@@ -557,7 +572,7 @@ def bash_searches(cmd: str) -> list[Search] | None:
     if tokens is None:
         return None
     found: list[Search] = []
-    for argv, index, stdin_file in _stages(tokens):
+    for argv, index, stdin_file, _ in _stages(tokens):
         found += _stage_searches(argv, index, stdin_file)
     return found
 
@@ -1216,8 +1231,10 @@ def _context(call: Call, calls_in_prompt: list[Call]) -> str:
     return " ⏎ ".join(parts)
 
 
-def _private_writer(path: Path):
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+def _private_writer(path: Path, *, exclusive: bool = False):
+    """``0600``, never through a symlink; ``exclusive`` refuses an existing file."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | (os.O_EXCL if exclusive else os.O_TRUNC)
+    fd = os.open(path, flags, 0o600)
     os.fchmod(fd, 0o600)
     return os.fdopen(fd, "w", newline="")
 

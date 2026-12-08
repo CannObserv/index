@@ -11,7 +11,8 @@ design, § Report):
 - **classification** of each grep-like call by rules, then the session's model
   for the ambiguous: a file out (``ambiguous.csv``) and a file back
   (``ambiguous-labels.csv``), no API call;
-- **agreement** against the operator's labels (#37), with a Wilson interval;
+- **agreement** against the sample's labels (``labels.csv``: Jev's since #37,
+  written by ``label_sample.py``, #62), with a Wilson interval;
 - **efficiency** per call, by tool and class, and per request, by path.
 
 **An index call** is ``tool_name`` ``mcp_tool`` whose ``tool_parameters`` is

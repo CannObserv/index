@@ -298,6 +298,12 @@ this way, and the operator approved the method on #37 on 2026-12-03:
   stay blank, and the report skips a blank label. #37 kept 92 of 120.
 - **The rest stays on the host,** in `data/`: the sample, what was sent
   and the votes. The repo and issues carry counts, shapes and timings.
+
+*Amended 2026-12-08 (#62): the step is scripted,* as `scripts/label_sample.py`
+(runbook: "The sample's labels"). A dry run writes the payload and sends
+nothing; the send sends only that. It sends no `tool_use_id`: a call goes as
+`c<row>`, as #37's did. It also holds back a call whose pattern names its own
+host or repo, which would have kept 5 of #37's 120 home.
 - **The agreement is measured against Jev, not a human.** #37: 80 of 92
   (0.87), Wilson 95% [0.79, 0.92], threshold 0.80 kept (operator,
   2026-12-03). A 20-row human spot-check of Jev was planned and skipped.
