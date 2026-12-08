@@ -54,6 +54,7 @@ ORDERS = 5  # Jev flips ~15% of labels on order alone (#37)
 CHUNK = 40
 SEED = 1000  # order n is shuffled by random.Random(SEED + n)
 RETRIES = 5
+MAX_WAIT = 60.0  # seconds: a longer retry-after waits this long
 SAMPLE_FIELDS = ["tool_use_id", "host", "repo", "prompt_id", "tool", "call", "siblings", "label"]
 VOTE_FIELDS = ["tool_use_id", "votes_exact", "votes_semantic", "jev", "source", "model"]
 
@@ -227,6 +228,15 @@ def requests(items: dict) -> list[tuple[int, dict]]:
 # --- the send ------------------------------------------------------------------
 
 
+def _wait(retry_after, attempt: int) -> float:
+    """Seconds to wait: ``retry-after`` when it's a sane delay, else a backoff."""
+    try:
+        wait = float(retry_after)
+    except (TypeError, ValueError):
+        wait = -1.0
+    return wait if 0 <= wait <= MAX_WAIT else (MAX_WAIT if wait > MAX_WAIT else 0.25 * 2**attempt)
+
+
 def post(body: dict, key: str) -> dict:
     req = urllib.request.Request(
         URL,
@@ -240,8 +250,7 @@ def post(body: dict, key: str) -> dict:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code in (429, 529) and attempt < RETRIES - 1:
-                wait = (e.headers or {}).get("retry-after")
-                time.sleep(float(wait) if wait else 0.25 * 2**attempt)
+                time.sleep(_wait((e.headers or {}).get("retry-after"), attempt))
                 continue
             try:
                 detail = e.read()[:300].decode("utf-8", "replace")

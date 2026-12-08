@@ -518,6 +518,24 @@ def test_a_network_error_never_shows_the_key(tmp_path, jev, capsys) -> None:
     assert KEY not in seen.out + seen.err
 
 
+@pytest.mark.parametrize(
+    "header,wait",
+    [("Wed, 21 Oct 2026 07:28:00 GMT", 0.25), ("86400", 60.0), ("-5", 0.25), ("nan", 0.25)],
+)
+def test_a_retry_after_that_isnt_a_sane_delay_backs_off_instead(
+    tmp_path, jev, monkeypatch, header, wait
+) -> None:
+    """CR 1: an HTTP-date crashed the send; a huge delay would hang it."""
+    waits = []
+    monkeypatch.setattr(ls.time, "sleep", waits.append)
+    out = tmp_path / "data"
+    write_sample(out, [row("grep -rn retry src")])
+    assert dry(out) == 0
+    jev.fail = [urllib.error.HTTPError(ls.URL, 429, "Too Many", {"retry-after": header}, None)]
+    assert send(out) == 0
+    assert waits == [wait]
+
+
 def test_a_rate_limit_is_retried_after_its_wait(tmp_path, jev, monkeypatch) -> None:
     waits = []
     monkeypatch.setattr(ls.time, "sleep", waits.append)
