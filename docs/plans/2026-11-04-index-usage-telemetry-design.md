@@ -281,7 +281,8 @@ this way, and the operator approved the method on #37 on 2026-12-03:
 
 - **TypeSafe Jev labels the sample** (`jev-1.14.0` for #37), an external
   service, not the operator. The key is `TYPESAFE_API_KEY` in `.env`.
-  Nothing in this repo makes the call: the step isn't scripted.
+  Nothing in this repo makes the call: the step isn't scripted (until
+  #62, below).
 - **What leaves the host, to the labeller only.** For each sampled call:
   its `tool_use_id` (an opaque id), its pattern or patterns with their
   `-F`/`-w` flags, and context tags derived on the host from a fixed
