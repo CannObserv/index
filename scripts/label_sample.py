@@ -103,8 +103,8 @@ def _writes_first(cmd: str) -> bool:
     """A stage before the first search writes: a redirection to a file, ``tee``,
     an in-place edit, or a here-document (its body may write anything)."""
     for argv, index, stdin_file, out_file in ur._stages(ur._tokens(cmd) or []):
-        if ur._stage_searches(argv, index, stdin_file):
-            return False
+        if any(not s.filter for s in ur._stage_searches(argv, index, stdin_file)):
+            return False  # a filter (grep reading a pipe) isn't the call's search
         if out_file or "<<" in argv:
             return True
         argv = ur._strip_prefix(argv)

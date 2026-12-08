@@ -231,6 +231,7 @@ def test_the_vocabulary_is_three_fixed_phrases() -> None:
         ("grep -rn TODO src > todo.txt", False),  # writes after its search
         ("sed -n '1,5p' f.txt; grep x f.txt", False),
         ("grep -rn TODO src <<< 'x'", False),
+        ("ls | grep -v t; echo x > f; grep -rn x .", True),  # CR 2: a filter isn't a search
     ],
 )
 def test_writes_first_is_a_write_before_the_first_search(tmp_path, jev, cmd, tagged) -> None:
