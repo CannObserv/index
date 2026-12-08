@@ -188,8 +188,11 @@ git push origin "$H:refs/heads/main" || echo "STOP: push refused; main moved"
 # 5. Clean up, and fast-forward the deploy checkout.
 git push origin --delete "$N-$P"
 cd /home/exedev/index
-[ -z "$(git -C ".worktrees/$N-$P" status --porcelain)" ] &&
+if [ -z "$(git -C ".worktrees/$N-$P" status --porcelain)" ]; then
   git worktree remove --force ".worktrees/$N-$P" && git branch -D "$N-$P"
+else
+  echo "STOP: uncommitted work in the worktree; read it before removing"
+fi
 git pull --ff-only && uv sync --locked
 ```
 
