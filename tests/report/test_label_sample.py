@@ -716,6 +716,7 @@ def test_the_dry_run_runs_as_a_command(tmp_path) -> None:
         ("sed -Ei 's/a+/b/' f.txt && grep b f.txt", True),
         ("sed -E 's/i/b/' f.txt; grep b f.txt", False),
         ("sed -n -e 's/a/b/p' f.txt; grep b f.txt", False),
+        ("perl -Ilib -Mstrict -e 'print 1' > /dev/null; grep b f.txt", False),  # values
     ],
 )
 def test_an_in_place_edit_in_an_option_cluster_writes(tmp_path, jev, cmd, tagged) -> None:
