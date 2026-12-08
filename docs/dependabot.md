@@ -153,7 +153,8 @@ gives the bot's commits. Paste it a step at a time; a `STOP` line means don't
 go on:
 
 ```bash
-set -a; . /home/exedev/index/.env; set +a   # a worktree has no .env
+cd /home/exedev/index                       # the deploy checkout; never its branch
+set -a; . ./.env; set +a                    # the worktree below has no .env
 N=<pr>; P=<package>
 
 # 1. The version: the highest fixed version across P's open alerts. Compare it
