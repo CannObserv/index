@@ -212,9 +212,8 @@ gh api "repos/CannObserv/index/issues/$N" --jq '"\(.state) \(.closed_by.login //
 ```
 
 `closed dependabot[bot]`: leave it closed, and comment with the commit,
-`gh pr comment "$N" --body "Landed by hand as $H"`. Still `open`, as a PR
-older than the config may stay: close it by hand, with the same comment, via
-`gh pr close "$N" --comment …`.
+`gh pr comment "$N" --body "Landed by hand as $H"`. Still `open`: close it by
+hand, with the same comment, via `gh pr close "$N" --comment …`.
 
 **Then a runner `test`.** `push.sh` attested the commit, so `main`'s push run
 skips `test` (#50). Read `test`, by job, on the next run of `main`'s tip that
