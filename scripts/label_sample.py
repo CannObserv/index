@@ -33,6 +33,7 @@ error. Prints counts only. Stdlib only.
 
 import argparse
 import csv
+import http.client
 import io
 import json
 import os
@@ -270,7 +271,7 @@ def post(body: dict, key: str) -> dict:
             except Exception:  # noqa: BLE001 - no body to show
                 detail = ""
             raise SendError(f"HTTP {e.code}: {detail}".replace(key, "[key]")) from None
-        except (urllib.error.URLError, OSError, ValueError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
             raise SendError(f"{type(e).__name__}: {e}".replace(key, "[key]")) from None
     raise SendError("rate limited: retries exhausted")
 

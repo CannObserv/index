@@ -18,6 +18,7 @@ refuses any socket connection, and the send goes through a fake ``urlopen``.
 """
 
 import csv
+import http.client
 import importlib.util
 import io
 import json
@@ -535,6 +536,17 @@ def test_a_retry_after_that_isnt_a_sane_delay_backs_off_instead(
     jev.fail = [urllib.error.HTTPError(ls.URL, 429, "Too Many", {"retry-after": header}, None)]
     assert send(out) == 0
     assert waits == [wait]
+
+
+def test_a_broken_response_fails_cleanly(tmp_path, jev, capsys) -> None:
+    """CR 4: http.client's own errors aren't OSError, and escaped as a traceback."""
+    out = tmp_path / "data"
+    write_sample(out, [row("grep -rn retry src")])
+    assert dry(out) == 0
+    jev.fail = [http.client.IncompleteRead(b"{")]
+    assert send(out) == 1
+    assert "nothing written" in capsys.readouterr().err
+    assert not (out / "labels.csv").exists()
 
 
 def test_a_rate_limit_is_retried_after_its_wait(tmp_path, jev, monkeypatch) -> None:
