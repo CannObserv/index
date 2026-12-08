@@ -707,3 +707,21 @@ def test_the_dry_run_runs_as_a_command(tmp_path) -> None:
     )
     assert res.returncode == 0, res.stderr
     assert json.loads((out / "jev-payload.json").read_text())["c0"]["s"] == [["grep", "retry"]]
+
+
+@pytest.mark.parametrize(
+    "cmd,tagged",
+    [
+        ("perl -pi -e 's/a/b/' f.txt; grep b f.txt", True),
+        ("sed -Ei 's/a+/b/' f.txt && grep b f.txt", True),
+        ("sed -E 's/i/b/' f.txt; grep b f.txt", False),
+        ("sed -n -e 's/a/b/p' f.txt; grep b f.txt", False),
+    ],
+)
+def test_an_in_place_edit_in_an_option_cluster_writes(tmp_path, jev, cmd, tagged) -> None:
+    """CR 3: only a leading -i counted, so perl -pi and sed -Ei were missed."""
+    out = tmp_path / "data"
+    write_sample(out, [row(cmd)])
+    assert dry(out) == 0
+    tags = json.loads((out / "jev-payload.json").read_text())["c0"]["tags"]
+    assert (WRITES in tags) is tagged, tags

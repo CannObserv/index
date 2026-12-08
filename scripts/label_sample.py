@@ -77,7 +77,8 @@ AFTER_EDIT = "after a file edit"
 AFTER_SEARCH = "after a semantic search"
 TAGS = (WRITES_FIRST, AFTER_EDIT, AFTER_SEARCH)
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
-_IN_PLACE = {"sed", "perl"}
+# Each editor's short options whose value may follow in the same word (``-e…``).
+_IN_PLACE = {"sed": set("efl"), "perl": set("eEMmIxCFdD")}
 
 # A pattern shaped like a credential stays home (#61: count by key shape).
 _CREDENTIAL = re.compile(
@@ -99,6 +100,20 @@ def _last_segment(glob: str) -> str:
     return parts[-1] if parts else glob
 
 
+def _in_place(arg: str, valued: set) -> bool:
+    """``-i`` alone or in a cluster (``perl -pi``, ``sed -Ei``), or ``--in-place``."""
+    if arg.startswith("--"):
+        return arg == "--in-place" or arg.startswith("--in-place=")
+    if not arg.startswith("-"):
+        return False
+    for ch in arg[1:]:
+        if ch == "i":
+            return True
+        if ch in valued:  # the rest of the word is its value
+            return False
+    return False
+
+
 def _writes_first(cmd: str) -> bool:
     """A stage before the first search writes: a redirection to a file, ``tee``,
     an in-place edit, or a here-document (its body may write anything)."""
@@ -111,9 +126,7 @@ def _writes_first(cmd: str) -> bool:
         head = os.path.basename(argv[0]) if argv else ""
         if head == "tee":
             return True
-        if head in _IN_PLACE and any(
-            a.startswith("-i") or a.startswith("--in-place") for a in argv[1:]
-        ):
+        if head in _IN_PLACE and any(_in_place(a, _IN_PLACE[head]) for a in argv[1:]):
             return True
     return False
 
