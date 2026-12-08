@@ -155,10 +155,11 @@ go on:
 ```bash
 cd /home/exedev/index                       # the deploy checkout; never its branch
 set -a; . ./.env; set +a                    # the worktree below has no .env
-N=<pr>; P=<package>
+N=<pr>; P=<package>; T=security   # or T="version update"
 
 # 1. The version: the highest fixed version across P's open alerts. Compare it
-#    with the PR's title. For a version update, set V from the title instead.
+#    with the PR's title. A version update has no alerts: skip to the title,
+#    and set V=<its version> by hand.
 V=$(gh api "repos/CannObserv/index/dependabot/alerts?state=open&per_page=100" --paginate \
   --jq ".[] | select(.dependency.package.name == \"$P\")
         | .security_vulnerability.first_patched_version.identifier // empty" |
@@ -174,7 +175,7 @@ cd ".worktrees/$N-$P"
 O=$(sed -n "/^name = \"$P\"\$/{n;s/^version = \"\(.*\)\"\$/\1/p;}" uv.lock)
 uv lock --upgrade-package "$P==$V"
 git diff --stat
-git commit -qam "#$N chore: bump $P $O → $V (security), by hand"
+git commit -qam "#$N chore: bump $P $O → $V ($T), by hand"
 
 # 3. The gate, the topic branch's push, gate/local on the SHA. Go on only
 #    after "Attestation: gate/local = success posted".
