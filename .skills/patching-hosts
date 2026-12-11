@@ -73,6 +73,7 @@ exception setup-script:redelivered 2027-01-08 the script's Tailscale auth key is
 # image, so the knob says so. Disabled and masked 2026-11-13 by prune.sh, with
 # its record in /var/backups/patching-hosts-prune-nginx. The date ends the
 # soak; the purge follows it, from the savepoint.
-exception disabled:nginx 2026-12-13 shipped by the exe.dev image, never used here; the prune is drift from the image
+# The owner ended the soak early, 2026-12-11: the date was 2026-12-13.
+exception disabled:nginx 2026-12-10 shipped by the exe.dev image, never used here; the prune is drift from the image
 
 # No caller lines: an outage degrades codebase_search to grep (D9).
