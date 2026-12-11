@@ -70,10 +70,11 @@ exception setup-script:redelivered 2027-01-08 the script's Tailscale auth key is
 
 # nginx came with the exe.dev image's own apt-get install (2026-09-09), never
 # started, never named here (#44). Pruning it on this host is drift from that
-# image, so the knob says so. Disabled and masked 2026-11-13 by prune.sh, with
-# its record in /var/backups/patching-hosts-prune-nginx. The date ends the
-# soak; the purge follows it, from the savepoint.
-# The owner ended the soak early, 2026-12-11: the date was 2026-12-13.
-exception disabled:nginx 2026-12-10 shipped by the exe.dev image, never used here; the prune is drift from the image
+# image, so the knob says so. Disabled and masked 2026-11-13 by prune.sh; the
+# owner ended the soak early, and it was purged 2026-12-11 from the savepoint,
+# with /var/log/nginx. /var/www stays: its index.html is the image's own page.
+# Records in /var/backups/patching-hosts-prune-nginx; the unit stays masked.
+# The date is a recheck, not a soak: the line stays while the image ships nginx.
+exception purged:nginx 2027-03-11 shipped by the exe.dev image, never used here; the prune is drift from the image
 
 # No caller lines: an outage degrades codebase_search to grep (D9).
