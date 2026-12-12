@@ -74,7 +74,8 @@ exception setup-script:redelivered 2027-01-08 the script's Tailscale auth key is
 # owner ended the soak early: purged 2026-12-11, with /var/log/nginx, and the
 # savepoint kept. /var/www stays: its index.html is the image's own page, and
 # nginx's index.nginx-debian.html stays with it, owned by no package now.
-# Records in /var/backups/patching-hosts-prune-nginx; the unit stays masked.
+# Records in /var/backups/patching-hosts-prune-nginx, kept until the recheck,
+# 2027-03-11 (owner, 2026-12-12); the unit stays masked.
 # The date is a recheck, not a soak: the line stays while the image ships nginx.
 exception purged:nginx 2027-03-11 shipped by the exe.dev image, never used here; the prune is drift from the image
 
