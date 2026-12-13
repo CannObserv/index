@@ -1,12 +1,13 @@
 # The repo's only automated correctness gate. `pre-commit` runs ruff and
-# nothing else, and this repo commits straight to main.
+# nothing else. Work reaches main only through a PR merged on GitHub (#65):
+# `lint`, `attest` and `test` are its required checks.
 #
 # The local-gate attestation (#50, shipping-work's references/attestation.md):
 # a commit shipped through push.sh carries the commit status gate/local =
 # success, posted only after scripts/pre-ship.sh passed on its exact tree.
 # `test` skips for that commit on a branch push or a human, same-repo PR, and
-# runs for everything else: Dependabot's commits, the skills hook's bumps, a
-# manual run and the daily schedule. `lint` always runs. Guarded by
+# runs for everything else: every merge commit on main, Dependabot's commits,
+# the skills hook's bumps, a manual run and the daily schedule. `lint` always runs. Guarded by
 # tests/ci/test_ci_attestation.py.
 name: CI
 
@@ -16,8 +17,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-  # Runs `test` on main's tip at least daily: for an attested commit, the
-  # first clean-runner run of a tree that contains it (attestation.md).
+  # Runs `test` on main's tip at least daily: the backstop. Each merge's push
+  # run already runs it, since a merge commit carries no gate/local (#65).
   schedule:
     - cron: "17 6 * * *"
 

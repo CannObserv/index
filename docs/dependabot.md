@@ -32,22 +32,17 @@ restarts a service.**
 
 ## Landing a PR
 
-`main` is linear, and moves by fast-forward pushes. This repo merges no PRs on
-GitHub. A Dependabot PR lands by pushing its head commit, the exact commit CI
-tested, to `main`. GitHub then marks the PR merged.
+`main` moves only by PRs merged on GitHub, by merge commit (#65). A ruleset
+refuses any push to `main` and requires `lint`, `attest` and `test`, on a head
+that's up to date with `main`. A Dependabot PR merges like any other. Its
+commit carries no `gate/local`, so its PR run runs `test` on a runner (#50),
+and `main`'s push run runs it again on the merge commit. **The operator
+merges**, never an agent.
 
-**By plain `git push`, never `push.sh`.** The bot's commit carries no
-`gate/local` status, so its PR run and `main`'s push run both run `test`
-(#50). `push.sh` pushes a branch under its own name, and would attest a commit
-whose tests the bot's PR already ran on a runner. A commit made by hand in the
-bot's place is different: it's attested ("Stuck PRs").
-
-**Never into the deploy checkout's `main`.** The skills `SessionStart` hook
-commits on top of that `main` once a UTC day and pushes everything under its
-commit. A Dependabot commit fast-forwarded there, and not yet pushed, would go
-out with the hook's push without `pre-ship.sh` ever running. So land from a
-detached worktree, and push by SHA. Paste it a step at a time; a `STOP` line
-means don't go on:
+**Nothing goes into the deploy checkout's `main`.** It moves only by
+`git pull --ff-only` after a merge. A commit made there can't be pushed, and
+it makes the next pull refuse. So check the bot's commit from a detached
+worktree. Paste it a step at a time; a `STOP` line means don't go on:
 
 ```bash
 set -a; . ./.env; set +a
@@ -57,8 +52,9 @@ pr_head() { gh pr view "$N" --json headRefOid -q .headRefOid; }
 git fetch -q origin main "$B"
 H=$(pr_head)
 
-# 1. Based on today's main? If not, rebase on GitHub, and WAIT FOR THE NEW HEAD.
-#    Reading checks straight after `@dependabot rebase` reads the old commit's green.
+# 1. Up to date with main? The ruleset requires it. If not, rebase on GitHub,
+#    and WAIT FOR THE NEW HEAD: checks read straight after `@dependabot rebase`
+#    are the old commit's green.
 if ! git merge-base --is-ancestor origin/main "$H"; then
   gh pr comment "$N" --body "@dependabot rebase"
   for _ in $(seq 60); do sleep 10; [ "$(pr_head)" != "$H" ] && break; done
@@ -66,52 +62,38 @@ if ! git merge-base --is-ancestor origin/main "$H"; then
   H=$(pr_head); git fetch -q origin main "$B"
 fi
 
-# 2. CI on that head, both jobs (lint, test). Then make sure it's still that head.
+# 2. CI on that head: lint, attest, test. Then make sure it's still that head.
 gh pr checks "$N" --watch || echo "STOP: red, or no checks on the new head yet; read again in a minute"
 [ "$(pr_head)" = "$H" ] || echo "STOP: head moved under the watch; start again"
 
 # 3. Read the release notes for every version in between, not the diff.
 
-# 4. The ship gate, on the exact commit.
+# 4. The ship gate, on the exact commit, with the host's own tests. Cleanup
+#    needs --force: a CR initializes the worktree's submodules, and git then
+#    refuses a plain remove, even after `submodule deinit` (#28). The tree is
+#    clean here, so --force can't discard anything (ignored .venv and caches
+#    don't count).
 git worktree add -q --detach ".worktrees/dependabot-$N" "$H"
-( cd ".worktrees/dependabot-$N" && scripts/pre-ship.sh ) ||
-  echo "STOP: gate red; git worktree remove --force .worktrees/dependabot-$N"
-
-# 5. Fast-forward main to it. The remote refuses a non-fast-forward, so if main
-#    moved since step 1 (the hook's daily push, say), go back to step 1.
-#    Never rebase locally: that lands a commit CI didn't test.
-#    Cleanup needs --force: a CR initializes the worktree's submodules, and git
-#    then refuses a plain remove, even after `submodule deinit` (#28). So it
-#    runs only once the push landed, and only on a clean tree, where --force
-#    can't discard anything (ignored .venv and caches don't count). The HEAD
-#    check comes first: a fix committed in the worktree isn't $H until you
-#    set it, and pushing $H without it, then removing, would lose the fix.
-if [ "$(git -C ".worktrees/dependabot-$N" rev-parse HEAD)" != "$H" ]; then
-  echo "STOP: the worktree isn't at \$H; see 'A bump that needs a code change'"
-elif git push origin "$H:refs/heads/main"; then
-  if [ -z "$(git -C ".worktrees/dependabot-$N" status --porcelain)" ]; then
-    git worktree remove --force ".worktrees/dependabot-$N"
-  else
-    echo "STOP: uncommitted work in the worktree; read it before removing"
-  fi
-else
-  echo "STOP: push refused; main moved since step 1, so go back to step 1"
+if ! ( cd ".worktrees/dependabot-$N" && scripts/pre-ship.sh ); then
+  echo "STOP: gate red; read it, then git worktree remove --force .worktrees/dependabot-$N"
+elif ! git worktree remove --force ".worktrees/dependabot-$N"; then
+  echo "STOP: gate green, but the worktree remove failed; read why"
 fi
+
+# 5. The operator merges, by merge commit, only at the head steps 2 and 4 read.
+#    The button, or: gh pr merge "$N" --merge --match-head-commit "$H"
 ```
 
-Then read CI on `main` for `$H`, by job, and fast-forward the deploy
-checkout: `git pull --ff-only` on `main`, then `uv sync --locked`. Nothing
-else will. The hook never pulls: behind `origin/main`, its next push is
-rejected as non-fast-forward and rolled back, every session, until someone
-fast-forwards it.
+Then read CI on `main` for the merge commit, by job, and pull the deploy
+checkout: `git switch main && git pull --ff-only`, then `uv sync --locked`.
+Nothing else will.
 
-- **One at a time.** Each landing puts every other open Dependabot PR behind
-  `main`, so expect one rebase per PR.
+- **One at a time.** Each merge puts every other open Dependabot PR behind
+  `main`, and the ruleset refuses a PR that's behind, so expect one rebase per
+  PR.
 - **A bump that needs a code change** (a ruff release with a new rule, say):
-  commit the fix in the detached worktree on top of `$H`, run `pre-ship.sh`,
-  then `H=$(git -C ".worktrees/dependabot-$N" rev-parse HEAD)`, and step 5
-  pushes that tip by SHA. The fast-forward still marks the PR merged.
-  Pushing to the bot's branch instead stops it rebasing that PR.
+  take the hand route below, and commit the fix after its step 2, under its
+  own message. Pushing to the bot's branch instead stops it rebasing that PR.
 - **A major action bump:** compare it with upstream's newest release
   (`inventory.sh --upstream`). A gap is a frozen tag or a fresh major. File the
   gap, and don't hold the PR for it.
@@ -148,9 +130,8 @@ out the cooldown. Anything newer needs its reason in the commit body.
 
 **The route is attested.** The commit is yours, not the bot's, so it lands like
 any change here (AGENTS.md, "Landing"): a topic branch in a worktree,
-`push.sh`, then a push by SHA. That's not the plain push that "Landing a PR"
-gives the bot's commits. Paste it a step at a time; a `STOP` line means don't
-go on:
+`push.sh`, then a PR of its own, which the operator merges. Paste it a step at
+a time; a `STOP` line means don't go on:
 
 ```bash
 cd /home/exedev/index                       # the deploy checkout; never its branch
@@ -181,20 +162,22 @@ git commit -qam "#$N chore: bump $P $O → $V ($T), by hand"
 #    after "Attestation: gate/local = success posted".
 bash /home/exedev/index/skills/shipping-work/scripts/push.sh
 
-# 4. Fast-forward main to it. If main moved, rebase the branch on origin/main
-#    and go back to 3: the new SHA needs its own attestation.
-H=$(git rev-parse HEAD)
-git push origin "$H:refs/heads/main" || echo "STOP: push refused; main moved"
+# 4. The PR. Its body names the bot's PR without a closing keyword: the bot
+#    closes its own (below).
+M=$(gh pr create --base main --head "$N-$P" --title "#$N chore: bump $P $O → $V ($T), by hand" \
+  --body "Hand route for Dependabot PR #$N." | sed -n 's#.*/pull/##p')
+echo "$M"
 
-# 5. Clean up, and fast-forward the deploy checkout.
-git push origin --delete "$N-$P"
+# 5. The operator merges #M, by merge commit. Then clean up, and pull the
+#    deploy checkout. GitHub deletes the topic branch at the merge.
+[ "$(gh pr view "$M" --json state -q .state)" = MERGED ] || echo "STOP: #$M not merged yet"
 cd /home/exedev/index
 if [ -z "$(git -C ".worktrees/$N-$P" status --porcelain)" ]; then
   git worktree remove --force ".worktrees/$N-$P" && git branch -D "$N-$P"
 else
   echo "STOP: uncommitted work in the worktree; read it before removing"
 fi
-git pull --ff-only && uv sync --locked
+git switch main && git pull --ff-only && uv sync --locked
 ```
 
 **Then the PR.** Once `main` holds a fixed version, the bot closes a security
@@ -211,14 +194,13 @@ done
 gh api "repos/CannObserv/index/issues/$N" --jq '"\(.state) \(.closed_by.login // "-")"'
 ```
 
-`closed dependabot[bot]`: leave it closed, and comment with the commit,
-`gh pr comment "$N" --body "Landed by hand as $H"`. Still `open`: close it by
+`closed dependabot[bot]`: leave it closed, and comment with the PR,
+`gh pr comment "$N" --body "Landed by hand in #$M"`. Still `open`: close it by
 hand, with the same comment, via `gh pr close "$N" --comment …`.
 
-**Then a runner `test`.** `push.sh` attested the commit, so `main`'s push run
-skips `test` (#50). Read `test`, by job, on the next run of `main`'s tip that
-runs it: the daily `schedule`, the skills hook's bump, or
-`gh workflow run ci.yml --ref main`.
+**Then a runner `test`.** `push.sh` attested the PR's head, so its PR run
+skipped `test` (#50). The merge commit carries no `gate/local`, so `main`'s
+push run runs `test`: read it, by job, on the merge's SHA.
 
 ## Is it working?
 
