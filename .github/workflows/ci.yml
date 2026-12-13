@@ -1,5 +1,6 @@
 # The repo's only automated correctness gate. `pre-commit` runs ruff and
-# nothing else, and this repo commits straight to main.
+# nothing else. Work reaches main only through a PR merged on GitHub (#65):
+# `lint`, `attest` and `test` are its required checks.
 #
 # The local-gate attestation (#50, shipping-work's references/attestation.md):
 # a commit shipped through push.sh carries the commit status gate/local =
