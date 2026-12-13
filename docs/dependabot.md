@@ -92,8 +92,8 @@ Nothing else will.
   `main`, and the ruleset refuses a PR that's behind, so expect one rebase per
   PR.
 - **A bump that needs a code change** (a ruff release with a new rule, say):
-  take the hand route below, with the fix in the same commit. Pushing to the
-  bot's branch instead stops it rebasing that PR.
+  take the hand route below, and commit the fix after its step 2, under its
+  own message. Pushing to the bot's branch instead stops it rebasing that PR.
 - **A major action bump:** compare it with upstream's newest release
   (`inventory.sh --upstream`). A gap is a frozen tag or a fresh major. File the
   gap, and don't hold the PR for it.
