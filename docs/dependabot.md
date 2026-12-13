@@ -168,6 +168,7 @@ echo "$M"
 
 # 5. The operator merges #M, by merge commit. Then clean up, and pull the
 #    deploy checkout. GitHub deletes the topic branch at the merge.
+[ "$(gh pr view "$M" --json state -q .state)" = MERGED ] || echo "STOP: #$M not merged yet"
 cd /home/exedev/index
 if [ -z "$(git -C ".worktrees/$N-$P" status --porcelain)" ]; then
   git worktree remove --force ".worktrees/$N-$P" && git branch -D "$N-$P"
