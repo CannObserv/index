@@ -19,6 +19,16 @@ when gregoryfoster/skills#761 ships, and so do these two tests. Exempt, on
 purpose: ``docs/installing-the-key.md``'s ``git -C ~/index pull``, a client's
 clone, made without its submodules, where the update is a no-op and no
 doctor runs. ``_PULL`` passes it over only because of ``-C``.
+
+**Agents merge their own ships on green CI** (#72). ``.skills/pr_merge``
+reads ``on-green``, under the same grammar as ``merge_mode``, so
+``shipping-work``'s ``pr-merge.sh`` merges a ``pr``-mode ship once every check
+on its head is green, and AGENTS.md names the knob. What stays an operator
+merge is what no ``shipping-work`` ship lands: Dependabot's PRs, the hand
+route in ``docs/dependabot.md``, and the skills hook's refresh PRs. Outside
+``docs/dependabot.md``, which is that scope's own runbook, every clause that
+says the operator merges must name one of them. ``docs/dependabot.md`` must
+still say it, and say why ``pr_merge`` doesn't reach its PRs.
 """
 
 import re
@@ -28,6 +38,8 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 KNOB = REPO_ROOT / ".skills" / "merge_mode"
+PR_MERGE = REPO_ROOT / ".skills" / "pr_merge"
+DEPENDABOT_DOC = REPO_ROOT / "docs" / "dependabot.md"
 
 # Every doc an agent follows to land work, and the workflows' comments.
 _DOCS_DIR = REPO_ROOT / "docs"
@@ -46,6 +58,9 @@ _UPDATE = "git submodule update"
 _UPDATE_WITHIN = 80
 _UPSTREAM = "gregoryfoster/skills#761"
 _RETIRED = ("straight to main", "merges no PRs", "no PRs merged on GitHub", "`main` is linear")
+# Who merges: the operator, only for PRs no shipping-work ship lands (#72).
+_OPERATOR_MERGES = re.compile(r"operator merges?\b", re.IGNORECASE)
+_NOT_A_SHIP = ("Dependabot", "refresh", "hand route")
 
 
 def _words(text: str) -> list[str]:
@@ -60,6 +75,42 @@ def _words(text: str) -> list[str]:
 def test_knob_is_pr():
     assert KNOB.is_file() and not KNOB.is_symlink()
     assert _words(KNOB.read_text()) == ["pr"]
+
+
+def test_pr_merge_is_on_green():
+    assert PR_MERGE.is_file() and not PR_MERGE.is_symlink()
+    assert _words(PR_MERGE.read_text()) == ["on-green"]
+
+
+def test_agents_md_names_pr_merge():
+    text = (REPO_ROOT / "AGENTS.md").read_text()
+    assert "`.skills/pr_merge`" in text
+    assert "pr-merge.sh" in text
+
+
+def _clauses(text: str) -> list[str]:
+    flat = " ".join(text.replace("*", "").split())
+    return re.split(r"(?<=[.;])\s+", flat)
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [d for d in DOCS if d != DEPENDABOT_DOC],
+    ids=lambda p: p.relative_to(REPO_ROOT).as_posix(),
+)
+def test_operator_merges_no_agent_ship(doc: Path):
+    hits = [
+        c
+        for c in _clauses(doc.read_text())
+        if _OPERATOR_MERGES.search(c) and not any(w in c for w in _NOT_A_SHIP)
+    ]
+    assert not hits, f"{doc.name} has the operator merging an agent's ship: {hits}"
+
+
+def test_dependabot_doc_keeps_operator_merges():
+    text = " ".join(DEPENDABOT_DOC.read_text().replace("*", "").split())
+    assert "The operator merges, never an agent" in text
+    assert "`.skills/pr_merge`" in text
 
 
 def test_docs_found():
