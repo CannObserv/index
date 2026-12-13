@@ -40,8 +40,8 @@ and `main`'s push run runs it again on the merge commit. **The operator
 merges**, never an agent.
 
 **Nothing goes into the deploy checkout's `main`.** It moves only by
-`git pull --ff-only && git submodule update` after a merge (AGENTS.md,
-"Landing", step 4). A commit made there can't be pushed, and
+`git pull --ff-only` after a merge, and `git submodule update` follows it
+(AGENTS.md, "Landing", step 4). A commit made there can't be pushed, and
 it makes the next pull refuse. So check the bot's commit from a detached
 worktree. Paste it a step at a time; a `STOP` line means don't go on:
 
