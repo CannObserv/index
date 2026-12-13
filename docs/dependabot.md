@@ -37,11 +37,13 @@ refuses any push to `main` and requires `lint`, `attest` and `test`, on a head
 that's up to date with `main`. A Dependabot PR merges like any other. Its
 commit carries no `gate/local`, so its PR run runs `test` on a runner (#50),
 and `main`'s push run runs it again on the merge commit. **The operator
-merges**, never an agent.
+merges**, never an agent. A Dependabot PR isn't a `shipping-work` ship, so
+`.skills/pr_merge`, which lets an agent merge its own ship on green (#72),
+doesn't reach it.
 
 **Nothing goes into the deploy checkout's `main`.** It moves only by
 `git pull --ff-only` after a merge, and `git submodule update` follows it
-(AGENTS.md, "Landing", step 4). A commit made there can't be pushed, and
+(AGENTS.md, "Landing", step 5). A commit made there can't be pushed, and
 it makes the next pull refuse. So check the bot's commit from a detached
 worktree. Paste it a step at a time; a `STOP` line means don't go on:
 
@@ -132,8 +134,9 @@ out the cooldown. Anything newer needs its reason in the commit body.
 
 **The route is attested.** The commit is yours, not the bot's, so it lands like
 any change here (AGENTS.md, "Landing"): a topic branch in a worktree,
-`push.sh`, then a PR of its own, which the operator merges. Paste it a step at
-a time; a `STOP` line means don't go on:
+`push.sh`, then a PR of its own, which the operator merges. It's a hand route,
+not a `shipping-work` ship, so `.skills/pr_merge` doesn't reach it either.
+Paste it a step at a time; a `STOP` line means don't go on:
 
 ```bash
 cd /home/exedev/index                       # the deploy checkout; never its branch
