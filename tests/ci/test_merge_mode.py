@@ -15,7 +15,10 @@ no PRs, sends the next landing into a refusal. The design record under
 rolls the tracked ``.skills/doctor.sh`` back to the old submodule's copy and
 dirties the deploy checkout. Every ``git pull`` these docs prescribe is
 followed by ``git submodule update``, and AGENTS.md says why once. Both go
-when gregoryfoster/skills#761 ships, and so do these two tests.
+when gregoryfoster/skills#761 ships, and so do these two tests. Exempt, on
+purpose: ``docs/installing-the-key.md``'s ``git -C ~/index pull``, a client's
+clone, made without its submodules, where the update is a no-op and no
+doctor runs. ``_PULL`` passes it over only because of ``-C``.
 """
 
 import re
