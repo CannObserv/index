@@ -74,9 +74,11 @@ gh pr checks "$N" --watch || echo "STOP: red, or no checks on the new head yet; 
 #    clean here, so --force can't discard anything (ignored .venv and caches
 #    don't count).
 git worktree add -q --detach ".worktrees/dependabot-$N" "$H"
-( cd ".worktrees/dependabot-$N" && scripts/pre-ship.sh ) &&
-  git worktree remove --force ".worktrees/dependabot-$N" ||
+if ! ( cd ".worktrees/dependabot-$N" && scripts/pre-ship.sh ); then
   echo "STOP: gate red; read it, then git worktree remove --force .worktrees/dependabot-$N"
+elif ! git worktree remove --force ".worktrees/dependabot-$N"; then
+  echo "STOP: gate green, but the worktree remove failed; read why"
+fi
 
 # 5. The operator merges, by merge commit, only at the head steps 2 and 4 read.
 #    The button, or: gh pr merge "$N" --merge --match-head-commit "$H"
