@@ -133,10 +133,10 @@ a version update, it's the version in the PR's title, which has already sat
 out the cooldown. Anything newer needs its reason in the commit body.
 
 **The route is attested.** The commit is yours, not the bot's, so it lands like
-any change here (AGENTS.md, "Landing"): a topic branch in a worktree,
-`push.sh`, then a PR of its own, which the operator merges. It's a hand route,
-not a `shipping-work` ship, so `.skills/pr_merge` doesn't reach it either.
-Paste it a step at a time; a `STOP` line means don't go on:
+any change here up to the PR (AGENTS.md, "Landing", steps 1–2): a topic
+branch in a worktree, `push.sh`, then a PR of its own, which the operator
+merges. It's a hand route, not a `shipping-work` ship, so `.skills/pr_merge`
+doesn't reach it either. Paste it a step at a time; a `STOP` line means don't go on:
 
 ```bash
 cd /home/exedev/index                       # the deploy checkout; never its branch
