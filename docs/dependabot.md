@@ -40,7 +40,8 @@ and `main`'s push run runs it again on the merge commit. **The operator
 merges**, never an agent.
 
 **Nothing goes into the deploy checkout's `main`.** It moves only by
-`git pull --ff-only` after a merge. A commit made there can't be pushed, and
+`git pull --ff-only` after a merge, and `git submodule update` follows it
+(AGENTS.md, "Landing", step 4). A commit made there can't be pushed, and
 it makes the next pull refuse. So check the bot's commit from a detached
 worktree. Paste it a step at a time; a `STOP` line means don't go on:
 
@@ -85,7 +86,8 @@ fi
 ```
 
 Then read CI on `main` for the merge commit, by job, and pull the deploy
-checkout: `git switch main && git pull --ff-only`, then `uv sync --locked`.
+checkout: `git switch main && git pull --ff-only && git submodule update`,
+then `uv sync --locked`.
 Nothing else will.
 
 - **One at a time.** Each merge puts every other open Dependabot PR behind
@@ -177,7 +179,7 @@ if [ -z "$(git -C ".worktrees/$N-$P" status --porcelain)" ]; then
 else
   echo "STOP: uncommitted work in the worktree; read it before removing"
 fi
-git switch main && git pull --ff-only && uv sync --locked
+git switch main && git pull --ff-only && git submodule update && uv sync --locked
 ```
 
 **Then the PR.** Once `main` holds a fixed version, the bot closes a security
