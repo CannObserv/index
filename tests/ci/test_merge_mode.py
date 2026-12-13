@@ -60,7 +60,7 @@ _UPSTREAM = "gregoryfoster/skills#761"
 _RETIRED = ("straight to main", "merges no PRs", "no PRs merged on GitHub", "`main` is linear")
 # Who merges: the operator, only for PRs no shipping-work ship lands (#72).
 _OPERATOR_MERGES = re.compile(r"operator merges?\b", re.IGNORECASE)
-_NOT_A_SHIP = ("Dependabot", "refresh", "hand route")
+_NOT_A_SHIP = ("Dependabot", "refresh PR", "hand route")
 
 
 def _words(text: str) -> list[str]:
