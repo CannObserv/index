@@ -57,7 +57,7 @@ _PULL = re.compile(r"git pull\b")
 _DOCTOR = "bash .skills/doctor.sh"
 _DOCTOR_WITHIN = 100
 # #69's workaround, worded as waiting on the upstream fix that has now shipped.
-_PENDING_761 = re.compile(r"goes when gregoryfoster/skills#761 ships")
+_PENDING_761 = re.compile(r"#761 ships")
 _RETIRED = ("straight to main", "merges no PRs", "no PRs merged on GitHub", "`main` is linear")
 # Who merges: the operator, only for PRs no shipping-work ship lands (#72).
 _OPERATOR_MERGES = re.compile(r"operator merges?\b", re.IGNORECASE)
