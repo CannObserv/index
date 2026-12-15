@@ -42,7 +42,7 @@ merges**, never an agent. A Dependabot PR isn't a `shipping-work` ship, so
 doesn't reach it.
 
 **Nothing goes into the deploy checkout's `main`.** It moves only by
-`git pull --ff-only` after a merge, and `git submodule update` follows it
+`git pull --ff-only` after a merge, and `bash .skills/doctor.sh` follows it
 (AGENTS.md, "Landing", step 5). A commit made there can't be pushed, and
 it makes the next pull refuse. So check the bot's commit from a detached
 worktree. Paste it a step at a time; a `STOP` line means don't go on:
@@ -88,7 +88,7 @@ fi
 ```
 
 Then read CI on `main` for the merge commit, by job, and pull the deploy
-checkout: `git switch main && git pull --ff-only && git submodule update`,
+checkout: `git switch main && git pull --ff-only && bash .skills/doctor.sh`,
 then `uv sync --locked`.
 Nothing else will.
 
@@ -182,7 +182,7 @@ if [ -z "$(git -C ".worktrees/$N-$P" status --porcelain)" ]; then
 else
   echo "STOP: uncommitted work in the worktree; read it before removing"
 fi
-git switch main && git pull --ff-only && git submodule update && uv sync --locked
+git switch main && git pull --ff-only && bash .skills/doctor.sh && uv sync --locked
 ```
 
 **Then the PR.** Once `main` holds a fixed version, the bot closes a security
