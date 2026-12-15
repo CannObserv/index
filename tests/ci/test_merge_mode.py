@@ -10,15 +10,15 @@ there, so a doc that still tells you to push by SHA, or says this repo merges
 no PRs, sends the next landing into a refusal. The design record under
 ``docs/plans/`` is history, and isn't read here.
 
-**A submodule update after every pull** (#69). The refresh lands as a PR, and
-``git pull`` doesn't move ``skills-vendor/``, so the next ``.skills/doctor.sh``
-rolls the tracked ``.skills/doctor.sh`` back to the old submodule's copy and
-dirties the deploy checkout. Every ``git pull`` these docs prescribe is
-followed by ``git submodule update``, and AGENTS.md says why once. Both go
-when gregoryfoster/skills#761 ships, and so do these two tests. Exempt, on
-purpose: ``docs/installing-the-key.md``'s ``git -C ~/index pull``, a client's
-clone, made without its submodules, where the update is a no-op and no
-doctor runs. ``_PULL`` passes it over only because of ``-C``.
+**The doctor after every pull** (#76). ``git pull`` doesn't move
+``skills-vendor/``, so a merged refresh leaves the old submodule commit checked
+out. Since gregoryfoster/skills#761 the doctor fast-forwards it, or says why it
+can't, and the skill's post-merge pass runs it after the pull. Every ``git
+pull`` these docs prescribe is followed by ``bash .skills/doctor.sh``, and none
+still names #69's workaround as pending on #761. Exempt, on purpose:
+``docs/installing-the-key.md``'s ``git -C ~/index pull``, a client's clone,
+made without its submodules, where no doctor runs. ``_PULL`` passes it over
+only because of ``-C``.
 
 **Agents merge their own ships on green CI** (#72). ``.skills/pr_merge``
 reads ``on-green``, under the same grammar as ``merge_mode``, so
@@ -52,11 +52,12 @@ DOCS = sorted(
 # A push that moves main directly, by SHA or by branch name.
 _PUSH_TO_MAIN = re.compile(r"git push\b[^\n`]*\s(?:\S*:)?(?:refs/heads/)?main\b")
 # What the docs said while main moved only by direct pushes.
-# A pull these docs prescribe, and how soon its submodule update must follow.
+# A pull these docs prescribe, and how soon the doctor must follow it (#76).
 _PULL = re.compile(r"git pull\b")
-_UPDATE = "git submodule update"
-_UPDATE_WITHIN = 80
-_UPSTREAM = "gregoryfoster/skills#761"
+_DOCTOR = "bash .skills/doctor.sh"
+_DOCTOR_WITHIN = 100
+# #69's workaround, worded as waiting on the upstream fix that has now shipped.
+_PENDING_761 = re.compile(r"goes when gregoryfoster/skills#761 ships")
 _RETIRED = ("straight to main", "merges no PRs", "no PRs merged on GitHub", "`main` is linear")
 # Who merges: the operator, only for PRs no shipping-work ship lands (#72).
 _OPERATOR_MERGES = re.compile(r"operator merges?\b", re.IGNORECASE)
@@ -128,16 +129,17 @@ def test_no_direct_push_to_main(doc: Path):
 
 
 @pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.relative_to(REPO_ROOT).as_posix())
-def test_every_pull_updates_submodules(doc: Path):
+def test_every_pull_runs_the_doctor(doc: Path):
     text = " ".join(doc.read_text().split())
     bare = [
-        text[m.start() : m.start() + _UPDATE_WITHIN]
+        text[m.start() : m.start() + _DOCTOR_WITHIN]
         for m in _PULL.finditer(text)
-        if _UPDATE not in text[m.end() : m.start() + _UPDATE_WITHIN]
+        if _DOCTOR not in text[m.end() : m.start() + _DOCTOR_WITHIN]
     ]
-    assert not bare, f"{doc.name}: a pull with no {_UPDATE} after it: {bare}"
+    assert not bare, f"{doc.name}: a pull with no {_DOCTOR} after it: {bare}"
+    assert not _PENDING_761.search(text), f"{doc.name} still waits on #761"
 
 
-def test_agents_md_says_why_once():
-    text = " ".join((REPO_ROOT / "AGENTS.md").read_text().split())
-    assert text.count(_UPSTREAM) == 1, f"AGENTS.md should cite {_UPSTREAM} once"
+def test_docs_prescribe_a_pull():
+    pulls = sum(len(_PULL.findall(d.read_text())) for d in DOCS)
+    assert pulls >= 4, "the doctor guard checks nothing if no doc prescribes a pull"
