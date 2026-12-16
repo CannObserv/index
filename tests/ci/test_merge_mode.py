@@ -29,6 +29,16 @@ route in ``docs/dependabot.md``, and the skills hook's refresh PRs. Outside
 ``docs/dependabot.md``, which is that scope's own runbook, every clause that
 says the operator merges must name one of them. ``docs/dependabot.md`` must
 still say it, and say why ``pr_merge`` doesn't reach its PRs.
+
+**Required checks, strict off** (#80). The ruleset requires ``lint``,
+``attest`` and ``test`` on a PR's head, but not that the head be up to date
+with ``main``. So no doc may treat being behind ``main`` as a requirement or a
+stop: every clause that names it (up to date, behind ``main``, ``BEHIND``, the
+``--is-ancestor`` test) names strict too, as the decision's record does.
+``docs/dependabot.md`` records the decision: strict off, changed by API and
+never the UI checkbox, ``@dependabot rebase`` only on a conflict, and the
+cost: the merged tree's first test is ``main``'s push run, which ``wait-main``
+waits on. AGENTS.md names strict off and ``wait-main``.
 """
 
 import re
@@ -62,6 +72,8 @@ _RETIRED = ("straight to main", "merges no PRs", "no PRs merged on GitHub", "`ma
 # Who merges: the operator, only for PRs no shipping-work ship lands (#72).
 _OPERATOR_MERGES = re.compile(r"operator merges?\b", re.IGNORECASE)
 _NOT_A_SHIP = ("Dependabot", "refresh PR", "hand route")
+# Being behind main, as a requirement or a stop: strict's assumption (#80).
+_UP_TO_DATE = re.compile(r"(?i:up[ -]to[ -]date|behind\s+`?main\b)|\bBEHIND\b|--is-ancestor")
 
 
 def _words(text: str) -> list[str]:
@@ -143,3 +155,23 @@ def test_every_pull_runs_the_doctor(doc: Path):
 def test_docs_prescribe_a_pull():
     pulls = sum(len(_PULL.findall(d.read_text())) for d in DOCS)
     assert pulls >= 4, "the doctor guard checks nothing if no doc prescribes a pull"
+
+
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.relative_to(REPO_ROOT).as_posix())
+def test_no_doc_assumes_strict(doc: Path):
+    hits = [c for c in _clauses(doc.read_text()) if _UP_TO_DATE.search(c) and "strict" not in c]
+    assert not hits, f"{doc.name} treats being behind main as a stop; strict is off (#80): {hits}"
+
+
+def test_strict_off_is_recorded():
+    text = " ".join(DEPENDABOT_DOC.read_text().replace("*", "").split())
+    assert "strict_required_status_checks_policy" in text and re.search(r"strict off", text)
+    assert "gh api -X PUT" in text and "never the UI checkbox" in text
+    assert "@dependabot rebase" in text and "DIRTY" in text
+    assert "wait-main" in text and re.search(r"first test", text)
+
+
+def test_agents_md_names_strict_off():
+    text = " ".join((REPO_ROOT / "AGENTS.md").read_text().split())
+    assert re.search(r"strict off", text)
+    assert "wait-main" in text
