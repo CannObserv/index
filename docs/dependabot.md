@@ -56,14 +56,22 @@ git fetch -q origin main "$B"
 H=$(pr_head)
 
 # 1. A conflict with main? Only then rebase on GitHub: with strict off, a PR
-#    that's merely behind merges as it is. WAIT FOR THE NEW HEAD: checks read
-#    straight after `@dependabot rebase` are the old commit's green.
-if [ "$(gh pr view "$N" --json mergeStateStatus -q .mergeStateStatus)" = DIRTY ]; then
-  gh pr comment "$N" --body "@dependabot rebase"
-  for _ in $(seq 60); do sleep 10; [ "$(pr_head)" != "$H" ] && break; done
-  [ "$(pr_head)" != "$H" ] || echo "STOP: head never moved; see 'Stuck PRs'"
-  H=$(pr_head); git fetch -q origin main "$B"
-fi
+#    that's merely behind merges as it is. GitHub reads UNKNOWN while it
+#    computes, just after main moves, so read until it doesn't. WAIT FOR THE
+#    NEW HEAD: checks read straight after `@dependabot rebase` are the old
+#    commit's green.
+for _ in $(seq 30); do
+  MS=$(gh pr view "$N" --json mergeable,mergeStateStatus -q '"\(.mergeable):\(.mergeStateStatus)"')
+  case $MS in *UNKNOWN*) sleep 10 ;; *) break ;; esac
+done
+case $MS in
+  *UNKNOWN*) echo "STOP: GitHub never computed the merge state ($MS); read again in a minute" ;;
+  CONFLICTING:* | *:DIRTY)
+    gh pr comment "$N" --body "@dependabot rebase"
+    for _ in $(seq 60); do sleep 10; [ "$(pr_head)" != "$H" ] && break; done
+    [ "$(pr_head)" != "$H" ] || echo "STOP: head never moved; see 'Stuck PRs'"
+    H=$(pr_head); git fetch -q origin main "$B" ;;
+esac
 
 # 2. CI on that head: lint, attest, test. Then make sure it's still that head.
 gh pr checks "$N" --watch || echo "STOP: red, or no checks on the new head yet; read again in a minute"
