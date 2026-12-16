@@ -73,7 +73,9 @@ _RETIRED = ("straight to main", "merges no PRs", "no PRs merged on GitHub", "`ma
 _OPERATOR_MERGES = re.compile(r"operator merges?\b", re.IGNORECASE)
 _NOT_A_SHIP = ("Dependabot", "refresh PR", "hand route")
 # Being behind main, as a requirement or a stop: strict's assumption (#80).
-_UP_TO_DATE = re.compile(r"(?i:up[ -]to[ -]date|behind\s+`?main\b)|\bBEHIND\b|--is-ancestor")
+_UP_TO_DATE = re.compile(
+    r"(?i:up[ -]to[ -]date|behind\s+`?(?:origin/)?main\b)|\bBEHIND\b|--is-ancestor"
+)
 
 
 def _words(text: str) -> list[str]:
@@ -161,6 +163,20 @@ def test_docs_prescribe_a_pull():
 def test_no_doc_assumes_strict(doc: Path):
     hits = [c for c in _clauses(doc.read_text()) if _UP_TO_DATE.search(c) and "strict" not in c]
     assert not hits, f"{doc.name} treats being behind main as a stop; strict is off (#80): {hits}"
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "on a head that's up to date with `main`",
+        "Behind `main`: merge it",
+        "a PR behind `origin/main` is refused",
+        "exit 5 `BEHIND` is step 4",
+        "if ! git merge-base --is-ancestor origin/main",
+    ],
+)
+def test_strict_claims_are_caught(claim: str):
+    assert _UP_TO_DATE.search(claim)
 
 
 def test_strict_off_is_recorded():
