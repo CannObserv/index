@@ -33,8 +33,8 @@ restarts a service.**
 ## Landing a PR
 
 `main` moves only by PRs merged on GitHub, by merge commit (#65). A ruleset
-refuses any push to `main` and requires `lint`, `attest` and `test`, on a head
-that's up to date with `main`. A Dependabot PR merges like any other. Its
+refuses any push to `main` and requires `lint`, `attest` and `test` on the PR's
+head, with strict off (below). A Dependabot PR merges like any other. Its
 commit carries no `gate/local`, so its PR run runs `test` on a runner (#50),
 and `main`'s push run runs it again on the merge commit. **The operator
 merges**, never an agent. A Dependabot PR isn't a `shipping-work` ship, so
@@ -55,15 +55,23 @@ pr_head() { gh pr view "$N" --json headRefOid -q .headRefOid; }
 git fetch -q origin main "$B"
 H=$(pr_head)
 
-# 1. Up to date with main? The ruleset requires it. If not, rebase on GitHub,
-#    and WAIT FOR THE NEW HEAD: checks read straight after `@dependabot rebase`
-#    are the old commit's green.
-if ! git merge-base --is-ancestor origin/main "$H"; then
-  gh pr comment "$N" --body "@dependabot rebase"
-  for _ in $(seq 60); do sleep 10; [ "$(pr_head)" != "$H" ] && break; done
-  [ "$(pr_head)" != "$H" ] || echo "STOP: head never moved; see 'Stuck PRs'"
-  H=$(pr_head); git fetch -q origin main "$B"
-fi
+# 1. A conflict with main? Only then rebase on GitHub: with strict off, a PR
+#    that's merely behind merges as it is. GitHub reads UNKNOWN while it
+#    computes, just after main moves, so read until it doesn't. WAIT FOR THE
+#    NEW HEAD: checks read straight after `@dependabot rebase` are the old
+#    commit's green.
+for _ in $(seq 30); do
+  MS=$(gh pr view "$N" --json mergeable,mergeStateStatus -q '"\(.mergeable):\(.mergeStateStatus)"')
+  case $MS in *UNKNOWN*) sleep 10 ;; *) break ;; esac
+done
+case $MS in
+  *UNKNOWN*) echo "STOP: GitHub never computed the merge state ($MS); read again in a minute" ;;
+  CONFLICTING:* | *:DIRTY)
+    gh pr comment "$N" --body "@dependabot rebase"
+    for _ in $(seq 60); do sleep 10; [ "$(pr_head)" != "$H" ] && break; done
+    [ "$(pr_head)" != "$H" ] || echo "STOP: head never moved; see 'Stuck PRs'"
+    H=$(pr_head); git fetch -q origin main "$B" ;;
+esac
 
 # 2. CI on that head: lint, attest, test. Then make sure it's still that head.
 gh pr checks "$N" --watch || echo "STOP: red, or no checks on the new head yet; read again in a minute"
@@ -92,15 +100,67 @@ checkout: `git switch main && git pull --ff-only && bash .skills/doctor.sh`,
 then `uv sync --locked`.
 Nothing else will.
 
-- **One at a time.** Each merge puts every other open Dependabot PR behind
-  `main`, and the ruleset refuses a PR that's behind, so expect one rebase per
-  PR.
+- **No rebase for being behind.** Each merge leaves the other open Dependabot
+  PRs behind, and with strict off they merge as they are. Ask
+  `@dependabot rebase` only on a conflict (step 1), and never press *Update
+  branch* on a bot's PR: the bot stops maintaining it.
 - **A bump that needs a code change** (a ruff release with a new rule, say):
   take the hand route below, and commit the fix after its step 2, under its
   own message. Pushing to the bot's branch instead stops it rebasing that PR.
 - **A major action bump:** compare it with upstream's newest release
   (`inventory.sh --upstream`). A gap is a frozen tag or a fresh major. File the
   gap, and don't hold the PR for it.
+
+### Required checks, strict off (#80)
+
+The ruleset (`29394609`) requires `lint`, `attest` and `test` on a PR's head,
+with `strict_required_status_checks_policy` false: a PR doesn't have to be up
+to date with `main` to merge. Turned off by #80, as CannObserv/broker#182 and
+CannObserv/status#195 did before it, and as upstream `shipping-work` recommends
+([pr-mode.md](../skills/shipping-work/references/pr-mode.md), "Merge on
+green").
+
+**Why.** With strict on, every merge put every other open PR behind `main`, and
+`pr-merge.sh` refuses a PR in that state (exit 5, `BEHIND`), so each on-green
+ship after another merge needed an update, another gate and another CI run.
+Dependabot doesn't rebase a PR for being behind, so a batch needed one
+`@dependabot rebase` per PR.
+
+**What still holds.** Each PR's head must pass all three checks: only strict's
+up-to-date requirement went. Every merge commit gets a full run, because
+`ci.yml` runs on a push to `main` and a merge commit carries no `gate/local`. A
+conflict still blocks: GitHub reports `DIRTY`, and `pr-merge.sh` refuses it.
+
+**What it costs: the test of the combined tree before the merge,** and here
+more than in most repos. Under strict, an attested head was up to date with
+`main`, so `push.sh`'s gate had tested exactly the tree the merge commit took.
+Now it hasn't, and the PR run skips `test` on an attested head (#50). So the
+merged tree's first test is `main`'s push run. A ship's post-merge pass waits
+for it (`pr-merge.sh wait-main`) before the pull, and after an operator merge
+you read it by job, as above. A red `main` is fixed forward by a PR: nothing
+deploys on merge, and the push run's `test` names the break.
+
+**Change the ruleset by API, never the UI checkbox.** On broker, unticking
+strict's box (*Require branches to be up to date*) in Settings → Rules removed
+the whole `required_status_checks` rule, and `main` had no required checks for
+about 4 minutes (CannObserv/broker#182). The route that held: someone with
+Administration on the repo reads the live ruleset, sets the one parameter and
+`PUT`s back only `rules`, with every file outside the checkout. A diff of the
+reads from before and after must show only that parameter and `updated_at`
+moving. If anything else moved, `main` may be ungated: `PUT` back the `rules`
+of the read from before, before anything merges.
+
+```bash
+D=$(mktemp -d); R=repos/CannObserv/index/rulesets/29394609
+gh api "$R" | jq -S . > "$D/before.json"
+jq '{rules: (.rules | map(if .type == "required_status_checks"
+  then .parameters.strict_required_status_checks_policy = false else . end))}' \
+  "$D/before.json" > "$D/rules-put.json"
+gh api -X PUT "$R" --input "$D/rules-put.json" > /dev/null
+gh api "$R" | jq -S . > "$D/after.json"; diff "$D/before.json" "$D/after.json"
+# Only if the diff shows more: restore.
+# jq '{rules}' "$D/before.json" | gh api -X PUT "$R" --input - > /dev/null
+```
 
 ## Stuck PRs
 
