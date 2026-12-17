@@ -14,6 +14,12 @@ window Thu 05:15-11:45
 # longer restarts Qdrant: Qdrant reloads the certificate itself (#52).
 quiet 04:00-05:05 Mon
 
+# The hourly patch-due check (#77, gregoryfoster/skills#625): co-status's
+# co-index-patch-due (CannObserv/status#207). The defaults: the tenant's key in
+# /etc/patching-hosts/status-checkin.key, root 0600, and http://status:9000.
+# Its units are the skill's (install-due.sh), not deploy/'s.
+patch-due 01MA285QEEXAQXWX6ZH9G68NH9
+
 service qdrant.service
 service ollama.service
 # The collector for the cohort's Claude Code telemetry (D21, #33).
