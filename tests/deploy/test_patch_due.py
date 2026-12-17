@@ -18,7 +18,8 @@ MONITOR = "01MA285QEEXAQXWX6ZH9G68NH9"
 # The skill's own rule for the id (_knob-lib.sh: a ULID, no I, L, O or U).
 ULID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
 COMMENT = re.compile(r"(?:^|\s)#")
-WEEKDAY_WINDOW = re.compile(r"window (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d\d:\d\d-\d\d:\d\d")
+# A weekday or #N window (knob.md): a dated one never makes a run due.
+WEEKDAY_WINDOW = re.compile(r"window (Mon|Tue|Wed|Thu|Fri|Sat|Sun)(#[1-5])? \d\d:\d\d-\d\d:\d\d")
 
 
 def _lines() -> list[str]:
