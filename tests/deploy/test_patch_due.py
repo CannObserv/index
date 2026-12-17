@@ -17,14 +17,17 @@ KNOB = Path(__file__).resolve().parents[2] / ".skills" / "patching-hosts"
 MONITOR = "01MA285QEEXAQXWX6ZH9G68NH9"
 # The skill's own rule for the id (_knob-lib.sh: a ULID, no I, L, O or U).
 ULID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
+COMMENT = re.compile(r"(?:^|\s)#")
 WEEKDAY_WINDOW = re.compile(r"window (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d\d:\d\d-\d\d:\d\d")
 
 
 def _lines() -> list[str]:
-    """The knob's lines with comments and blanks dropped."""
+    """The knob's lines with comments and blanks dropped. ``#`` starts a
+    comment only at a line's start or after whitespace (knob.md), so
+    ``window Sun#2 …`` keeps its ``#2``."""
     out = []
     for raw in KNOB.read_text().splitlines():
-        line = raw.split("#", 1)[0].strip()
+        line = COMMENT.split(raw, maxsplit=1)[0].strip()
         if line:
             out.append(line)
     return out
