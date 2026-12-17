@@ -44,8 +44,9 @@ def test_one_patch_due_line_names_the_monitor_with_the_defaults() -> None:
 
 
 def test_the_line_is_in_the_global_lines() -> None:
-    """Only the global lines or an exact ``[host co-index]`` section may hold
-    it: in a glob section it's a finding, and the host gets no check."""
+    """This one-host knob keeps it in the global lines. knob.md also allows
+    an exact ``[host co-index]`` section, but in a glob section it's a
+    finding, and the host gets no check."""
     lines = _lines()
     first_section = next((i for i, ln in enumerate(lines) if ln.startswith("[")), len(lines))
     assert any(ln.split()[0] == "patch-due" for ln in lines[:first_section])
