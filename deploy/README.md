@@ -245,7 +245,7 @@ issue another.
 
 `/`'s headroom pages on `co-index-disk-headroom`, not on the check-in.
 
-**The `co-index` tenant's co-status key is in three files**, each `0600 root:root`, never in git, all holding one value: `STATUS_API_KEY` in `/etc/socraticode/status.env` (the check-in), `/etc/cannobserv/disk-gc/checkin.key` (the headroom sensor) and `/etc/patching-hosts/status-checkin.key` (the knob's patch-due check, #77). **A rotation replaces all three**: a copy left on the old key fails its consumer's check-ins. Then read each consumer's next check-in: `journalctl -u index-checkin -n 20` shows `sent=ok`, `journalctl -u cannobserv-disk-headroom -n 20` shows `checked in ok`, and patch-due's once #77 turns it on.
+**The `co-index` tenant's co-status key is in three files**, each `0600 root:root`, never in git, all holding one value: `STATUS_API_KEY` in `/etc/socraticode/status.env` (the check-in), `/etc/cannobserv/disk-gc/checkin.key` (the headroom sensor) and `/etc/patching-hosts/status-checkin.key` (the knob's patch-due check, #77). **A rotation replaces all three**: a copy left on the old key fails its consumer's check-ins. Then read each consumer's next check-in for co-status's `202`, not the host's verdict, which may be `alert`: `journalctl -u index-checkin -n 20` shows `index-checkin: 202 …`, `journalctl -u cannobserv-disk-headroom -n 20` shows `checked in … HTTP 202`, and patch-due's once #77 turns it on. A refused key shows a 4xx in the same place.
 
 **On `co-index` the image keeps its own tag, `socraticode/ollama-slim:<version>`**, the version the Dockerfile pins (#11).
 replicator#88 records that the `ollama/ollama:latest` tag is load-bearing,
