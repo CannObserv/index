@@ -30,6 +30,12 @@ route in ``docs/dependabot.md``, and the skills hook's refresh PRs. Outside
 says the operator merges must name one of them. ``docs/dependabot.md`` must
 still say it, and say why ``pr_merge`` doesn't reach its PRs.
 
+**The skill runs the post-merge pass, not ``pr-merge.sh``** (#80). The script
+merges and exits; ``shipping-work`` then runs the pass, which calls the script
+again as separate runs (``wait-main``, ``post-merge``). Upstream's "the same
+invocation" means the same "ship it", but placed after ``pr-merge.sh`` it reads
+as the script's own run. No clause about the pass may say so.
+
 **Required checks, strict off** (#80). The ruleset requires ``lint``,
 ``attest`` and ``test`` on a PR's head, but not that the head be up to date
 with ``main``. So no doc may treat being behind ``main`` as a requirement or a
@@ -76,6 +82,9 @@ _NOT_A_SHIP = ("Dependabot", "refresh PR", "hand route")
 _UP_TO_DATE = re.compile(
     r"(?i:up[ -]to[ -]date|behind\s+`?(?:origin/)?main\b)|\bBEHIND\b|--is-ancestor"
 )
+
+# The script's own run doing the post-merge pass: the skill does it (#80).
+_SAME_RUN = re.compile(r"(?i)\bsame (?:invocation|run|call)\b")
 
 
 def _words(text: str) -> list[str]:
@@ -191,3 +200,27 @@ def test_agents_md_names_strict_off():
     text = " ".join((REPO_ROOT / "AGENTS.md").read_text().split())
     assert re.search(r"strict off", text)
     assert "wait-main" in text
+
+
+def _pass_by_the_script(clause: str) -> bool:
+    return "post-merge pass" in clause and bool(_SAME_RUN.search(clause))
+
+
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.relative_to(REPO_ROOT).as_posix())
+def test_skill_runs_the_post_merge_pass(doc: Path):
+    hits = [c for c in _clauses(doc.read_text()) if _pass_by_the_script(c)]
+    assert not hits, f"{doc.name} has pr-merge.sh's run doing the post-merge pass: {hits}"
+
+
+@pytest.mark.parametrize(
+    ("clause", "caught"),
+    [
+        ("then the same invocation runs the post-merge pass (#760).", True),
+        ("On exit 0, the same invocation runs the post-merge pass in the deploy checkout:", True),
+        ("the post-merge pass runs in the same run of `pr-merge.sh`", True),
+        ("then the skill runs the post-merge pass (#760).", False),
+        ("A ship's post-merge pass waits on `main`'s push run.", False),
+    ],
+)
+def test_pass_by_the_script_is_caught(clause: str, caught: bool):
+    assert _pass_by_the_script(clause) is caught
