@@ -96,6 +96,7 @@ exe.dev VM `co-index` (`pdx`, 2 vCPU / 8 GB / 30 GB, proxy `private`), tailnet n
 | `index-checkin.timer` | every 10 min → co-status's dead-man's timer (CannObserv/status) | a missed check-in alerts there |
 | `cannobserv-disk-gc.timer` | the cohort disk GC, daily 05:15 UTC (#16). Provisioner's, installed by the `maintaining-host-disk` skill, not from `deploy/` | `sudo journalctl -u cannobserv-disk-gc` |
 | `cannobserv-disk-headroom.timer` | every 10 min, `/` at 85/80 → `co-index-disk-headroom` (CannObserv/status#72) | a missed check-in alerts there |
+| `patching-hosts-due.timer` | hourly, the knob's `patch-due` check (#77). The skill's, from `install-due.sh`, not `deploy/` | `co-index-patch-due` (CannObserv/status#207) alerts |
 | Node 26 (`nodejs`) | not a unit: NodeSource apt. No unit or deploy script runs it (D20) | `bash scripts/nodesource.sh check` |
 
 `qdrant.service`, `ollama.service` and `otelcol.service` are `Requires=docker.service`: **restarting Docker restarts all three.**

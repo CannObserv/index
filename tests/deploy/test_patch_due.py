@@ -58,3 +58,68 @@ def test_the_knob_is_one_install_due_installs() -> None:
     lines = _lines()
     assert "posture scheduled" in lines
     assert any(WEEKDAY_WINDOW.fullmatch(ln) for ln in lines)
+
+
+# The turn-on's docs (#77): the units are the skill's, so the repo's record of
+# them is AGENTS.md's Infrastructure table and the runbook, beside the tenant
+# key's paragraph (deploy/README.md), whose third copy the check reads.
+REPO_ROOT = KNOB.parents[1]
+AGENTS = REPO_ROOT / "AGENTS.md"
+RUNBOOK = REPO_ROOT / "deploy" / "README.md"
+TIMER = "patching-hosts-due.timer"
+MONITOR_NAME = "co-index-patch-due"
+PATCH_DUE_KEY = "/etc/patching-hosts/status-checkin.key"
+
+
+def _infrastructure_rows() -> list[str]:
+    """The rows of AGENTS.md's unit table, from its header to the first line
+    that isn't a row."""
+    lines = AGENTS.read_text().splitlines()
+    start = lines.index("| Unit | What | Check |")
+    rows = []
+    for line in lines[start + 2 :]:
+        if not line.startswith("|"):
+            break
+        rows.append(line)
+    return rows
+
+
+def _paragraphs(text: str) -> list[str]:
+    return [" ".join(block.split()) for block in re.split(r"\n\s*\n", text)]
+
+
+def test_agents_lists_the_timer_as_the_skills() -> None:
+    """One row, naming the monitor it alerts on and install-due.sh, so nobody
+    looks for its units in deploy/."""
+    rows = [r for r in _infrastructure_rows() if r.startswith(f"| `{TIMER}` |")]
+    assert len(rows) == 1, f"AGENTS.md's Infrastructure table needs one {TIMER} row"
+    assert "install-due.sh" in rows[0]
+    assert MONITOR_NAME in rows[0]
+
+
+def test_runbook_entry_sits_beside_the_tenant_key_paragraph() -> None:
+    """The entry names the timer, the installer, the monitor and its filing,
+    and is the paragraph next to the one naming the key's three copies."""
+    paragraphs = _paragraphs(RUNBOOK.read_text())
+    key = next(i for i, p in enumerate(paragraphs) if PATCH_DUE_KEY in p and "three" in p)
+    entries = [
+        i
+        for i, p in enumerate(paragraphs)
+        if TIMER in p and "install-due.sh" in p and MONITOR_NAME in p and "status#207" in p
+    ]
+    assert entries, f"no runbook paragraph describes {TIMER}"
+    assert any(abs(i - key) == 1 for i in entries), "the entry must sit beside the key paragraph"
+
+
+def test_key_paragraph_names_patch_dues_journal() -> None:
+    """A rotation is read on each consumer's next check-in; patch-due's is
+    in its service's journal, now that it checks in."""
+    paragraphs = _paragraphs(RUNBOOK.read_text())
+    key = next(p for p in paragraphs if PATCH_DUE_KEY in p and "three" in p)
+    assert "journalctl -u patching-hosts-due" in key
+
+
+def test_deploy_ships_no_patch_due_unit() -> None:
+    """The units are install-due.sh's, rendered from the skill's assets:
+    a copy in deploy/ would put them under test_installed.py's parity."""
+    assert not list((REPO_ROOT / "deploy").glob("patching-hosts-due*"))
