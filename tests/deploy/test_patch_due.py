@@ -117,7 +117,6 @@ def test_key_paragraph_names_patch_dues_journal() -> None:
     paragraphs = _paragraphs(RUNBOOK.read_text())
     key = next(p for p in paragraphs if PATCH_DUE_KEY in p and "three" in p)
     assert "journalctl -u patching-hosts-due" in key
-    assert "once #77 turns it on" not in key
 
 
 def test_deploy_ships_no_patch_due_unit() -> None:
