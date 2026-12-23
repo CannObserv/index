@@ -42,3 +42,21 @@ def test_the_manifest_describes_the_whole_range() -> None:
     manifest = json.loads((REPO_ROOT / ".socraticodecontextartifacts.json").read_text())
     [plans] = [a for a in manifest["artifacts"] if a["name"] == "design-plans"]
     assert re.findall(r"D0-D(\d+)", plans["description"]) == [str(max(_rows()))]
+
+
+def test_d23_is_the_backup_and_nothing_still_says_there_is_none() -> None:
+    """D6 dropped the backup, and D23 takes one (#93). D6's row stays as
+    history, so the places that repeat it must name D23 too."""
+    text = DESIGN.read_text()
+    row = next(ln for ln in text.splitlines() if ln.startswith("| **D23**"))
+    assert "amends D6" in row and "CannObserv/index#93" in row
+    assert "weekly" in row.lower() and "14 days" in row and "re-index" in row
+    blocks = [" ".join(b.split()) for b in re.split(r"\n\s*\n|\n- |\n(?=\|)", text)]
+    repeats = [
+        b
+        for b in blocks
+        if not b.startswith(("| **D6**", "| **D23**"))
+        and re.search(r"dropped backup|Backup and restore of derived|exercised-restore", b)
+    ]
+    assert repeats
+    assert [b for b in repeats if "D23" not in b] == []

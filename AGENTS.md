@@ -10,7 +10,7 @@ Deploy surface and operator tooling for **`co-index`**, the cohort's shared Socr
 
 Moved out of CannObserv/notifier with history (notifier#90, #1). **A bare `#N` in history before that move, or `notifier#N` anywhere, is a notifier issue.** From here on, `#N` means this repo.
 
-Design record, with every decision (D0–D22): [docs/plans/2026-09-11-shared-qdrant-vm-design.md](docs/plans/2026-09-11-shared-qdrant-vm-design.md). Host runbook: [deploy/README.md](deploy/README.md).
+Design record, with every decision (D0–D23): [docs/plans/2026-09-11-shared-qdrant-vm-design.md](docs/plans/2026-09-11-shared-qdrant-vm-design.md). Host runbook: [deploy/README.md](deploy/README.md).
 
 <!-- BEGIN socraticode-policy -->
 ## Code Exploration Policy
