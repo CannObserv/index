@@ -230,6 +230,7 @@ issue another.
 | `otelcol-retention.{sh,service,timer}` | daily at 03:30 UTC, `Persistent=true`: compresses the collector's rotated files with zstd into `archive/`, prunes at 90 days, holds the directory to 1 GiB, sets every file `0600`, and stamps its success for the check-in. See [Collector](#collector). |
 | `tailnet-bind.sh` | prints this node's tailnet address, waiting up to 60 s for `tailscaled` to assign one. Called by the three run scripts and the check-in. |
 | `qdrant-cert-renew.{sh,service,timer}` | weekly TLS renewal (D14, above). |
+| `qdrant-backup.{py,service,timer}` | the store's weekly backup to Cloud Storage, and its restore (D23, #93). See [Backup](#backup). |
 | `index-checkin.{sh,service,timer}` | every 10 min, reports to co-status's dead-man's timer (D10). Its credentials are `STATUS_API_KEY` and `STATUS_MONITOR_ID` in `/etc/socraticode/status.env` (`0600 root:root`, never in git); without either it exits 1 before probing anything (#8). co-status reports a run of `alert` check-ins once, and *has cleared* on the next `ok` (CannObserv/status#28). Each check-in sends its findings' `check:subject` list, in the checks' fixed order, as `metadata.fault`, so a change in the set reports at once rather than waiting for the clear (#10). Six findings are the collector's (D21): `otel:collector`, `otel:write`, `otel:memory` and `otel:journal` (#47), `otel:bytes` and `otel:retention`, each under [Collector](#collector). The `links:` findings are `link-check.py`'s (#38), below. **Which finding fired** is on the journal line, in the same order as `metadata.fault`, and it stays there after co-status clears the alert (#59): `journalctl -u index-checkin -n 20` (as `exedev`, through `adm`) shows lines like `index-checkin: 202 sent=alert findings=1 [ollama:engine]`, and `sent=ok findings=0` when nothing fired. The messages, with their ages and counts, go to co-status only. |
 | `needrestart.conf.d/index.conf` | needrestart lists restarts and never performs them (#2), so an apt run cannot bounce Docker, and Qdrant, Ollama and the collector with it. Install it before any apt run (Installing a change, below). `sudo needrestart -m u -r l -b` then prints `Disabling Ubuntu mode` and restarts nothing. |
 | `engine-fingerprint.{py,json}` | the check-in's engine check (#11). The `.json` holds five probes (code, an artifact label, uppercase XML, a mixed-case and a lowercase query) and the vectors the pinned engine gave them. A probe below cosine 0.99999 is the `ollama:engine` finding. A probe that couldn't be embedded is no finding, because a timeout behind a client's batch isn't drift. Recapture with `python3 -I deploy/engine-fingerprint.py capture http://index.taild0fb76.ts.net:11434 deploy/engine-fingerprint.json`, only as part of an [engine change](#engine-change). |
@@ -245,7 +246,7 @@ issue another.
 
 `/`'s headroom pages on `co-index-disk-headroom`, not on the check-in.
 
-**The `co-index` tenant's co-status key is in three files**, each `0600 root:root`, never in git, all holding one value: `STATUS_API_KEY` in `/etc/socraticode/status.env` (the check-in), `/etc/cannobserv/disk-gc/checkin.key` (the headroom sensor) and `/etc/patching-hosts/status-checkin.key` (the knob's patch-due check, #77). **A rotation replaces all three**: once co-status refuses the old key, a copy left on it fails quietly. `index-checkin` still exits 0, and only the missed check-in alerts. Then read each consumer's next check-in for co-status's `202`, not the host's verdict, which may be `alert`: `journalctl -u index-checkin -n 20` shows `index-checkin: 202 …`, `journalctl -u cannobserv-disk-headroom -n 20` and `journalctl -u patching-hosts-due -n 5` show `checked in … HTTP 202`. A refused key shows a 4xx in the same place.
+**The `co-index` tenant's co-status key is in three files**, each `0600 root:root`, never in git, all holding one value: `STATUS_API_KEY` in `/etc/socraticode/status.env` (the check-in), `/etc/cannobserv/disk-gc/checkin.key` (the headroom sensor) and `/etc/patching-hosts/status-checkin.key` (the knob's patch-due check, #77, and the backup unit, #93: systemd hands each its own copy). **A rotation replaces all three**: once co-status refuses the old key, a copy left on it fails quietly. `index-checkin` still exits 0, and only the missed check-in alerts. Then read each consumer's next check-in for co-status's `202`, not the host's verdict, which may be `alert`: `journalctl -u index-checkin -n 20` shows `index-checkin: 202 …`, `journalctl -u cannobserv-disk-headroom -n 20` `journalctl -u patching-hosts-due -n 5` and, weekly, `journalctl -u qdrant-backup -n 5` show `checked in … HTTP 202`. A refused key shows a 4xx in the same place.
 
 **The patch-due check is not in `deploy/` either** (#77). `patching-hosts-due.timer` starts `patching-hosts-due.service` hourly at `:00:30`, and 5 min after a boot: a root oneshot that reads the knob's cadence (`probe.sh --cadence-only`, about 0.05 s), plus one full reading, the daily report's (lists refreshed into a temp dir, about 12 s), in the first hour after a window closes with nothing on record since, and checks in to co-status's `co-index-patch-due` monitor (CannObserv/status#207), with the key above through `LoadCredential=`. `ok` and `due` are quiet. `missed` and `no-run` page once a window closes with something owed and no run; `unreadable`, `knob` and `test` page too. It never starts a run: that stays a session's, in a window. The vendored `patching-hosts` skill renders the units: `sudo bash skills/patching-hosts/scripts/install-due.sh --host co-index`, again after a skills bump that moves them (`--check` says what would change). Never edit the installed copy. Run both from the deploy checkout, `/home/exedev/index`, never a worktree: `ExecStart=` keeps the script's and the knob's paths as it ran, so a worktree's install breaks when the worktree is removed, and co-status reads only *missing*. From there, a pull or a skills bump changes the next hour's check. What it would send: `sudo bash skills/patching-hosts/scripts/patch-due.sh --host co-index --print`, which sends nothing. What it sent: `journalctl -u patching-hosts-due -n 5`. **A run's directory is its record**: the check dates the last run by `/var/backups/patching-hosts-<UTC>/`, so when a recovery point's retention ends, delete the files inside it, as `recovery-point.sh`'s NEXT says, and keep the directory: the probe still dates an emptied one, by its name. #31's, gone by 2026-11-27 (its stated retention; `/var/backups` last changed then), left the 2026-10-23 run as the last on record, and the host read seven weeks overdue. Reference: `skills/patching-hosts/references/due.md`.
 
@@ -883,6 +884,113 @@ usage error: a bad argument; a bad label, markers or cohort file; an input
 file it can't read; an `--out` it can't write; or a run as root. A label file names each `tool_use_id` once, as `exact` or
 `semantic`. A row with a blank label is skipped, and columns other than
 `tool_use_id` and `label` are ignored. A BOM is fine.
+
+## Backup
+
+`qdrant-backup.timer` backs the store up to Cloud Storage every Sunday at
+06:30 UTC, and the bucket keeps each copy 14 days (D23, #93). A re-index is
+the fallback.
+
+**A run** (`qdrant-backup.py run`, as the system user `qdrant-backup`, with no
+Docker access):
+1. refuses unless `/` can hold the snapshot at its largest and keep 2 GiB free;
+2. counts every collection, and keeps the counts in
+   `/var/lib/qdrant-backup/`, in `qdrant-recovery.sh check`'s format;
+3. has Qdrant take a full snapshot, and streams it to
+   `gs://<bucket>/<hostname>/<UTC>.snapshot`, with no second copy on this disk.
+   It sends the last chunk only once the bytes match Qdrant's sha256 and the
+   tar holds every collection counted, so a bad archive never becomes an object;
+4. logs `backup uploaded: gs://…` once Cloud Storage's size and hash match.
+
+Then `qdrant-backup.py finish` (`ExecStopPost=`) deletes this run's snapshot
+from the container and checks in to co-status, however the run ended. After a
+run killed mid-snapshot that takes 4 minutes: Qdrant finishes the snapshot
+anyway, and `finish` watches for it to land. The
+object's metadata holds its sha256, the counts, the Qdrant version, and what
+`index-inflight.sh` read. An index run in flight is recorded, not waited for:
+the snapshot is valid, but a later count won't match it.
+
+```bash
+sudo systemctl start qdrant-backup.service      # by hand; waits, and fails if the run or its cleanup fails
+sudo journalctl -u qdrant-backup -n 20
+sudo qdrant-backup.py list                      # what the bucket holds
+```
+
+**A patching run's count check is yours after this unit.** The skill records
+Qdrant's counts only with a dump of its own, so when this unit takes the
+recovery point, a step that restarts Qdrant reports no counts. Run `sudo
+qdrant-recovery.sh check /var/lib/qdrant-backup/qdrant-counts-<UTC>.txt` after
+it, with the newest file.
+
+**The alerts** (`co-index-qdrant-backup`), by `kind`:
+
+| `kind` | Means | Do |
+|---|---|---|
+| `space` | too little room on `/` for a snapshot | free some, then start the unit |
+| `config`, `token` | the env file or the service account's key is missing, wrong or revoked | the files under "Setting it up" |
+| `snapshot` | Qdrant refused, or didn't answer | `systemctl status qdrant`, `sudo journalctl -u qdrant -n 50` |
+| `verify` | the archive isn't what Qdrant hashed, or lacks a collection. No object was created | start the unit again. If a client removed a collection meanwhile, that was the cause |
+| `upload` | the bucket refused it, or its size or hash differ. If the message names a mismatch, that object is bad | the message says which |
+| `cleanup` | a snapshot may be left in the container. The message carries the run's own outcome | Qdrant's snapshot list (below), and delete it by name |
+| `timeout`, `signal` | the run was stopped: an hour is its limit | the journal, then start the unit |
+
+An alert lasts until the next `ok`, so start the unit once the cause is gone.
+**Don't leave it:** the bucket deletes by age alone, so after 14 days with no
+good run it is empty. The list, and a delete by name:
+
+```bash
+sudo bash -c 'curl -sS -H @<(printf "api-key: %s\n" "$(cat /etc/socraticode/qdrant.key)") https://index.taild0fb76.ts.net:6333/snapshots'
+sudo bash -c 'curl -sS -X DELETE -H @<(printf "api-key: %s\n" "$(cat /etc/socraticode/qdrant.key)") https://index.taild0fb76.ts.net:6333/snapshots/<name>'
+```
+
+**Setting it up.** The bucket, the service account and the monitor are the
+owner's (#93 has the commands). The bucket is private, deletes at 14 days, and
+grants the account `objectCreator` and `objectViewer` on it alone, so this host
+can't delete or overwrite a backup. On this host, before the lines under
+"Installing a change":
+
+```bash
+sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin qdrant-backup
+sudo sh -c 'umask 077; cat >/etc/socraticode/gcs-backup.json'        # the account's JSON key on stdin
+sudo sh -c 'umask 077; cat >/etc/socraticode/qdrant-backup.env' <<'EOF'
+BACKUP_BUCKET=<bucket>
+BACKUP_MONITOR_ID=<co-status monitor id>
+EOF
+```
+
+Then start the unit by hand, enable the monitor on its first `ok`, and
+`sudo systemctl enable --now qdrant-backup.timer` last. The bucket's name
+stays out of this public repo.
+
+### Restore
+
+Fetch a backup, start the pinned Qdrant on it, and check it. `D` is a scratch
+directory for a rehearsal. It takes about twice the snapshot's size on disk.
+
+```bash
+D=/var/tmp/qdrant-restore; sudo install -d -m 700 $D
+sudo qdrant-backup.py list
+sudo qdrant-backup.py fetch <object> $D/full.snapshot       # checks the sha256; writes $D/full.snapshot.counts
+sudo docker run -d --name qdrant-restore --memory 3g -p 127.0.0.1:16333:6333 \
+  -e QDRANT__TELEMETRY_DISABLED=true -v $D/storage:/qdrant/storage \
+  -v $D/full.snapshot:/snap/full.snapshot:ro \
+  "$(grep -o 'qdrant/qdrant:v[^ ]*' deploy/qdrant-run.sh)" ./entrypoint.sh --storage-snapshot /snap/full.snapshot
+curl -sf --retry 120 --retry-delay 5 --retry-all-errors http://127.0.0.1:16333/readyz
+sudo qdrant-backup.py verify http://127.0.0.1:16333 $D/full.snapshot.counts
+sudo docker stop -t 60 qdrant-restore && sudo docker rm qdrant-restore
+```
+
+`verify` needs every count as shipped, and a stored point found by its own
+vector. Restore into the version that took the backup (`list` shows it), then
+upgrade as below. `test_qdrant_backup_restore.py` runs this path on a small
+store.
+
+**For real,** stop `qdrant.service` first, and use `-v
+/var/lib/qdrant:/qdrant/storage` with the old directory moved aside. After
+`docker rm`, start `qdrant.service`, and run `sudo qdrant-recovery.sh check
+$D/full.snapshot.counts`. Each client's next index run brings its own
+collections up to date. On a new VM, `gcs-backup.json` and `qdrant-backup.env`
+come first: the owner makes a new key for the same account.
 
 ## Qdrant upgrade
 

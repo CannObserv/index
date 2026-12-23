@@ -1,0 +1,14 @@
+[Unit]
+Description=Weekly backup of the Qdrant store (D23)
+
+[Timer]
+# Qdrant served no writes from 06:00 to 12:00 UTC on the Sundays measured
+# (2026-12-13 and 2026-12-20, #93). Clear of the retention run (03:30), the
+# disk GC (05:15), Monday's cert renewal and the patching windows (Tue-Thu).
+OnCalendar=Sun *-*-* 06:30:00 UTC
+AccuracySec=1min
+# A run missed while the host was down is due at boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
