@@ -48,7 +48,7 @@ TDD required. Red → Green → Refactor. No production code without a failing t
 
 ## Environment & Tooling
 
-Python ≥3.12, uv ≥0.13.5 (`required-version`, #25), pytest, ruff. No Python package: the tests drive shell scripts as subprocesses. `test_otelcol_pipeline.py` also runs the pinned collector image (D21): it needs Docker, passwordless `sudo` and `zstd`, pulls the image once, and fails rather than skips on `co-index` and in CI.
+Python ≥3.12, uv ≥0.13.5 (`required-version`, #25), pytest, ruff. No Python package: the tests drive shell scripts as subprocesses. `test_otelcol_pipeline.py` (D21) and `test_qdrant_backup_restore.py` (D23) also run the pinned images: they need Docker, passwordless `sudo` and `zstd`, pull each image once, and fail rather than skip on `co-index` and in CI.
 
 `pre-commit` runs ruff only, never pytest. Only CI (`.github/workflows/ci.yml`: `attest`, `lint`, `test`) proves correctness. For a PR whose head was shipped through `push.sh` (`gate/local` = `success`, #50), `test` skips on the PR run. The merge commit carries no status, so `main`'s push run runs `test` on a runner after every merge.
 
@@ -63,11 +63,11 @@ uv run pre-commit install   # once per clone
 
 | Path | Role |
 |---|---|
-| `deploy/` | Everything installed on `co-index`: `qdrant.service`/`qdrant-run.sh`, `ollama.service`/`ollama-run.sh`/`ollama-slim/`, `qdrant-cert-renew.*` (D14), `index-checkin.*` (D10/D16) with `engine-fingerprint.*` (D19) and `link-check.py` over `cohort.json`, the cohort's one repo list (#38), `tailnet-bind.sh` (D3), `setup.sh.template` (first boot); the collector's `otelcol.service`/`otelcol-run.sh`/`otelcol.yaml` and `otelcol-retention.*` (D21); for patching (#9), `index-inflight.sh`, `qdrant-recovery.sh`, `apt-preferences.d/tailscale`; Node's apt source and pins (D20) |
+| `deploy/` | Everything installed on `co-index`: `qdrant.service`/`qdrant-run.sh`, `ollama.service`/`ollama-run.sh`/`ollama-slim/`, `qdrant-cert-renew.*` (D14), `qdrant-backup.*` (D23), `index-checkin.*` (D10/D16) with `engine-fingerprint.*` (D19) and `link-check.py` over `cohort.json`, the cohort's one repo list (#38), `tailnet-bind.sh` (D3), `setup.sh.template` (first boot); the collector's `otelcol.service`/`otelcol-run.sh`/`otelcol.yaml` and `otelcol-retention.*` (D21); for patching (#9), `index-inflight.sh`, `qdrant-recovery.sh`, `apt-preferences.d/tailscale`; Node's apt source and pins (D20) |
 | `.skills/patching-hosts` | The `patching-hosts` knob: windows, quiet range, services, health, in-flight gate, Tailscale and NodeSource origins. `datastore qdrant`: `recovery-point.sh` takes Qdrant's snapshot. `recovery`: `qdrant-recovery.sh query`, as `exedev`, through the read-only key (D22). `patch-due`: co-status's `co-index-patch-due` (#77). `qdrant-recovery.sh` is for the steps the skill doesn't run, plus `check` after a step |
-| `.skills/attest-local-gate` | `on` (#50): `shipping-work`'s `push.sh` runs `scripts/pre-ship.sh` on the clean, committed tree, pushes, and posts `gate/local` = `success` on the SHA. Read from the commit. Reference: `skills/shipping-work/references/attestation.md` |
+| `.skills/attest-local-gate` | `on` (#50): `shipping-work`'s `push.sh` runs `scripts/pre-ship.sh` on the clean, committed tree, pushes, and posts `gate/local` = `success` on the SHA. Read from the commit |
 | `.skills/merge_mode` | `pr` (#65): work reaches `main` only by a PR merged on GitHub ("Landing"). Read from the primary checkout by `shipping-work` and the skills refresh hook. Guarded by `tests/ci/test_merge_mode.py`, with the docs' landing recipes |
-| `.skills/pr_merge` | `on-green` (#72): `shipping-work`'s `pr-merge.sh` merges the agent's own `pr`-mode ship once every check on its head is green, then the skill runs the post-merge pass (gregoryfoster/skills#760). Read from the primary checkout. Dependabot's and the refresh hook's PRs stay operator merges. Guarded by `tests/ci/test_merge_mode.py` |
+| `.skills/pr_merge` | `on-green` (#72): `shipping-work`'s `pr-merge.sh` merges the agent's own `pr`-mode ship once every check on its head is green, then the skill runs the post-merge pass (gregoryfoster/skills#760). Dependabot's and the refresh hook's PRs stay operator merges. Guarded by `tests/ci/test_merge_mode.py` |
 | `scripts/install_qdrant_key.sh` | Installs the store's single API key into a *client* repo's `.claude/settings.local.json`. Key on stdin only, atomic 0600 write, refuses a target git would commit |
 | `scripts/qdrant-ro-key.sh` | Mints and rotates Qdrant's read-only key (D22, #40): `qdrant.env` and `/etc/socraticode/qdrant-ro.key` (`0640 root:qdrant-ro`), for `qdrant-recovery.sh query` as the knob user. Root, run from the checkout. Takes effect at Qdrant's next restart: in a window |
 | `scripts/reembed.py` | Re-embeds the store from its own payloads on an engine change (D19, #11). `--dry-run` is the gate and the drift check; `--apply` rewrites `dense` only. Procedure: deploy/README.md, "Engine change" |
@@ -93,6 +93,7 @@ exe.dev VM `co-index` (`pdx`, 2 vCPU / 8 GB / 30 GB, proxy `private`), tailnet n
 | `otelcol.service` | Docker, `otelcol-contrib` pinned by digest, OTLP/HTTP `:4318` on the tailnet address only; allowlisted JSONL in `/var/lib/otelcol`, root-only (D21) | the knob's `health` line; `otel:collector`, `otel:write`, `otel:memory` |
 | `otelcol-retention.timer` | daily 03:30 UTC: zstd, 90-day prune, 1 GiB cap | `sudo journalctl -u otelcol-retention`; `otel:retention` |
 | `qdrant-cert-renew.timer` | weekly, `Persistent=true` | `systemctl list-timers` |
+| `qdrant-backup.timer` | Sundays 06:30 UTC: a full snapshot to Cloud Storage, kept 14 days (D23) | `sudo journalctl -u qdrant-backup`; `co-index-qdrant-backup` alerts |
 | `index-checkin.timer` | every 10 min → co-status's dead-man's timer (CannObserv/status) | a missed check-in alerts there |
 | `cannobserv-disk-gc.timer` | the cohort disk GC, daily 05:15 UTC (#16). Provisioner's, installed by the `maintaining-host-disk` skill, not from `deploy/` | `sudo journalctl -u cannobserv-disk-gc` |
 | `cannobserv-disk-headroom.timer` | every 10 min, `/` at 85/80 → `co-index-disk-headroom` (CannObserv/status#72) | a missed check-in alerts there |

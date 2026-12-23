@@ -1,0 +1,55 @@
+[Unit]
+Description=Back up the Qdrant store to Cloud Storage, create-only (D23)
+Documentation=https://github.com/CannObserv/index/issues/93
+# Ordering only: a backup never starts, stops or waits for Qdrant's unit.
+After=network-online.target tailscaled.service qdrant.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# A static system user (deploy/README.md, "Backup"), in no other group. Not
+# DynamicUser=: on systemd 255 ExecStopPost= then can't read the credentials,
+# after a clean exit, a timeout or a kill alike (#93, measured).
+User=qdrant-backup
+Group=qdrant-backup
+# index-inflight.sh reads two units' journals.
+SupplementaryGroups=systemd-journal
+# BACKUP_BUCKET and BACKUP_MONITOR_ID: root's, 0600, out of this public repo.
+EnvironmentFile=/etc/socraticode/qdrant-backup.env
+# Root's own files, read by systemd at start. The admin key: the read-only
+# one is refused a snapshot (D22). The co-status key is the patch-due check's
+# copy, so a rotation still replaces three files (#80).
+LoadCredential=qdrant:/etc/socraticode/qdrant.key
+LoadCredential=gcs:/etc/socraticode/gcs-backup.json
+LoadCredential=status:/etc/patching-hosts/status-checkin.key
+
+ExecStart=/usr/local/bin/qdrant-backup.py run
+# The one cleanup, and the check-in, however the run ended. `systemctl start`
+# waits for it, and fails if it fails.
+ExecStopPost=/usr/local/bin/qdrant-backup.py finish
+# A oneshot's default is no limit, and the timer can't start an active unit.
+TimeoutStartSec=1h
+# finish waits up to 240 s for a killed run's snapshot to land.
+TimeoutStopSec=6min
+
+# The counts it leaves for `qdrant-recovery.sh check`, and the run's state.
+StateDirectory=qdrant-backup
+StateDirectoryMode=0700
+RuntimeDirectory=qdrant-backup
+RuntimeDirectoryMode=0700
+
+Nice=10
+MemoryMax=512M
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
