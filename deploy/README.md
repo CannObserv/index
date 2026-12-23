@@ -903,7 +903,9 @@ Docker access):
 4. logs `backup uploaded: gs://…` once Cloud Storage's size and hash match.
 
 Then `qdrant-backup.py finish` (`ExecStopPost=`) deletes this run's snapshot
-from the container and checks in to co-status, however the run ended. The
+from the container and checks in to co-status, however the run ended. After a
+run killed mid-snapshot that takes 4 minutes: Qdrant finishes the snapshot
+anyway, and `finish` watches for it to land. The
 object's metadata holds its sha256, the counts, the Qdrant version, and what
 `index-inflight.sh` read. An index run in flight is recorded, not waited for:
 the snapshot is valid, but a later count won't match it.

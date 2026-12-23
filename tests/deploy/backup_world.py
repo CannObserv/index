@@ -64,6 +64,8 @@ class World:
         self.create_status = 200
         self.lands_after: list[float] = [0]  # one snapshot each; >0: after the answer is lost
         self.delete_status = 200
+        self.starting = 0  # the first N answers are 503, as before Qdrant is ready
+        self.hung = False  # Qdrant takes a request and never answers
         self.token_status = 200
         self.session_status = 200
         self.put_failures = 0  # the first N chunk PUTs answer 503
@@ -116,6 +118,11 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(w.checkin_status, {})
         elif path.startswith(("/upload/", "/storage/", "/session/")):
             self.gcs(method, path, query, body)
+        elif w.starting:
+            w.starting -= 1
+            self.answer(503)
+        elif path == "/readyz":
+            self.answer(200, b"all shards are ready")
         elif self.headers.get("api-key") != QDRANT_KEY:
             self.answer(401, {})
         else:
@@ -123,7 +130,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def qdrant(self, method: str, path: str) -> None:
         w = self.world
-        if path == "/":
+        if w.hung:
+            time.sleep(30)
+        elif path == "/":
             self.answer(200, {"title": "qdrant", "version": "1.20.0"})
         elif path == "/collections":
             names = [{"name": n} for n in reversed(w.counts)]
@@ -263,7 +272,10 @@ class Host:
             "RESERVE": 0,
             "CHUNK": CHUNK,
             "RETRY_WAIT": 0.01,
-            "LAND_WAIT": 3,
+            "READY_WAIT": 5,
+            "LAND_WAIT": 2,
+            "DELETE_WAIT": 1,
+            "CLEANUP_CALL": 0.5,
             "POLL": 0.05,
         }
 

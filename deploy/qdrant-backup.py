@@ -20,9 +20,10 @@ object. The key can't delete or overwrite one (ifGenerationMatch=0, and IAM).
 
 finish is the only cleanup, after a good run too, so it's never untried. A
 snapshot goes on in Qdrant after its client is gone (#93, measured), so when
-run died waiting for one, finish waits for it to land. If two land, one is
-somebody else's: it deletes neither, and fails. A failed cleanup fails the
-unit. A failed check-in doesn't: co-status hears the silence.
+run died waiting for one, finish watches for LAND_WAIT and deletes the one
+that landed. If two did, one is somebody else's: it deletes neither, and
+fails. A failed cleanup fails the unit. A failed check-in doesn't: co-status
+hears the silence.
 
 No key, token or upload URL is printed, or put on a command line. Stdlib and
 openssl only: this host has no Google tooling.
@@ -61,8 +62,15 @@ RESERVE = 2 * 1024**3
 CHUNK = 32 * 1024**2
 TRIES = 7
 RETRY_WAIT = 1  # seconds, doubled each try
-# The 2026-12-22 snapshot took 44 s. Inside the unit's TimeoutStopSec=.
+# A run due at boot starts with Qdrant's unit, which answered 21 s later on
+# 2026-12-22.
+READY_WAIT = 120
+# finish's budget, inside the unit's TimeoutStopSec= with its check-in: the
+# window a killed run's snapshot has to land in (2026-12-22's took 44 s), the
+# time to delete one, and the most one call may take.
 LAND_WAIT = 240
+DELETE_WAIT = 60
+CLEANUP_CALL = 20
 POLL = 2
 KEEP_COUNTS_DAYS = 14  # the bucket's own retention (D23)
 
@@ -178,8 +186,19 @@ class Qdrant:
             for n in names
         }
 
-    def snapshots(self):
-        return [s["name"] for s in self.ask("GET", "/snapshots")["result"]]
+    def snapshots(self, timeout=60):
+        return [s["name"] for s in self.ask("GET", "/snapshots", timeout=timeout)["result"]]
+
+    def wait_ready(self):
+        deadline = time.monotonic() + READY_WAIT
+        while True:
+            try:
+                call("GET", self.url + "/readyz", timeout=10)
+                return
+            except (Refused, *NETWORK) as error:
+                if time.monotonic() > deadline or not transient(error):
+                    raise
+                time.sleep(POLL)
 
 
 def counts_text(counts):
@@ -426,8 +445,9 @@ def back_up():
     check_space()
     bucket = Bucket()
     qdrant = Qdrant(QDRANT, credential("qdrant", f"{ETC}/qdrant.key"))
-    flying = in_flight()
     try:
+        qdrant.wait_ready()
+        flying = in_flight()
         version = qdrant.ask("GET", "/")["version"]
         counts = qdrant.counts()
         points = sum(counts.values())
@@ -484,43 +504,49 @@ def run():
     return 0 if kind == "ok" else 1
 
 
+def landed(qdrant, before):
+    """The snapshots that are new since before, once LAND_WAIT is over. All of
+    it, though one shows early: a caller that began first lands first, and a
+    lone name then isn't this run's."""
+    new, why = set(), None
+    deadline = time.monotonic() + LAND_WAIT
+    while time.monotonic() < deadline:
+        time.sleep(POLL)
+        try:
+            new, why = set(qdrant.snapshots(CLEANUP_CALL)) - set(before), None
+        except (Refused, *NETWORK) as error:
+            why = error
+    if why:
+        raise Fail("cleanup", f"this run's snapshot may be left: {why}")
+    return sorted(new)
+
+
+def delete(qdrant, name):
+    deadline = time.monotonic() + DELETE_WAIT
+    while True:
+        try:
+            qdrant.ask("DELETE", f"/snapshots/{name}?wait=true", timeout=CLEANUP_CALL)
+            return
+        except (Refused, *NETWORK) as error:
+            if isinstance(error, Refused) and error.status == 404:
+                return  # already gone
+            if time.monotonic() > deadline:
+                raise Fail("cleanup", f"{name} is left in the container: {error}") from error
+            time.sleep(POLL)
+
+
 def clean_up():
     """Delete this run's snapshot, and only this run's."""
     left = load("snapshot.json")
     if left is None:
         return
     qdrant = Qdrant(QDRANT, credential("qdrant", f"{ETC}/qdrant.key"))
-    mine = [left["name"]] if "name" in left else []
-    try:
-        deadline = time.monotonic() + LAND_WAIT
-        while not mine and time.monotonic() < deadline:
-            time.sleep(POLL)
-            if set(patiently(qdrant.snapshots)) - set(left["before"]):
-                time.sleep(POLL)
-                mine = sorted(set(patiently(qdrant.snapshots)) - set(left["before"]))
-        if len(mine) != 1:
-            found = (
-                f"{', '.join(mine)} are new, and only one is this run's" if mine else "none landed"
-            )
-            raise Fail("cleanup", f"this run's snapshot wasn't deleted: {found}")
-        with contextlib.suppress(Gone):
-            patiently(lambda: delete(qdrant, mine[0]))
-    except (Refused, *NETWORK) as error:
-        raise Fail("cleanup", f"this run's snapshot wasn't deleted: {error}") from error
+    mine = [left["name"]] if "name" in left else landed(qdrant, left["before"])
+    if len(mine) != 1:
+        found = f"{', '.join(mine)} are new, and only one is its own" if mine else "none landed"
+        raise Fail("cleanup", f"this run's snapshot wasn't deleted: {found}")
+    delete(qdrant, mine[0])
     say(f"deleted {mine[0]} from the container")
-
-
-class Gone(Exception):
-    pass
-
-
-def delete(qdrant, name):
-    try:
-        qdrant.ask("DELETE", f"/snapshots/{name}?wait=true", timeout=60)
-    except Refused as error:
-        if error.status == 404:
-            raise Gone from error
-        raise
 
 
 def check_in(kind, body):

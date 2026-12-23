@@ -296,12 +296,46 @@ def test_a_killed_runs_snapshot_is_deleted_when_it_lands(host: Host, world: Worl
     the_alert(world, "timeout")
 
 
-def test_two_new_snapshots_are_left_alone_and_heard(host: Host, world: World) -> None:
+@pytest.mark.parametrize("lands", [[0.5, 0.5], [0.3, 1.5]])
+def test_two_new_snapshots_are_left_alone_and_heard(
+    host: Host, world: World, lands: list[float]
+) -> None:
     """One is the killed run's and one is someone else's, with no way to tell."""
-    world.lands_after = [0.5, 0.5]
+    world.lands_after = lands
     finished, _ = _killed_mid_snapshot(host, world)
     assert finished != 0 and len(world.snapshots) == 3
     the_alert(world, "cleanup")
+
+
+def test_a_hung_qdrant_cant_keep_finish_from_its_check_in(host: Host, world: World) -> None:
+    """systemd kills finish at TimeoutStopSec=, and the alert would go with it."""
+    world.lands_after = [60]
+    proc = host.start("run")
+    while "POST /snapshots?wait=true" not in world.log and proc.poll() is None:
+        time.sleep(0.02)
+    proc.kill()
+    proc.communicate()
+    world.hung = True
+    began = time.monotonic()
+    assert host.call("finish", result="timeout")[0] != 0
+    assert time.monotonic() - began < 6
+    the_alert(world, "cleanup")
+
+
+def test_a_run_waits_for_qdrant_to_be_ready(host: Host, world: World) -> None:
+    """A Sunday missed is due at boot, and Qdrant answers some 20 s after its
+    unit has started (2026-12-22)."""
+    world.starting = 3
+    ran, _, out = host.cycle()
+    assert ran == 0, out
+
+
+def test_a_qdrant_that_never_is_ready_fails_the_run(host: Host, world: World) -> None:
+    world.starting, host.constants["READY_WAIT"] = 10_000, 0.3
+    assert host.call("run")[0] != 0
+    world.starting = 0
+    host.call("finish", result="exit-code")
+    the_alert(world, "snapshot")
 
 
 def test_a_failed_cleanup_fails_the_unit_after_a_good_upload(host: Host, world: World) -> None:
@@ -394,8 +428,11 @@ def test_the_cleanup_runs_however_the_run_ends() -> None:
     unit = _keys(UNIT)
     assert unit["ExecStart"] == ["/usr/local/bin/qdrant-backup.py run"]
     assert unit["ExecStopPost"] == ["/usr/local/bin/qdrant-backup.py finish"]
-    land_wait = int(re.search(r"(?m)^LAND_WAIT = (\d+)", SCRIPT.read_text()).group(1))
-    assert int(unit["TimeoutStopSec"][0].removesuffix("min")) * 60 > land_wait
+    text = SCRIPT.read_text()
+    waits = ("LAND_WAIT", "DELETE_WAIT", "CLEANUP_CALL", "CLEANUP_CALL")
+    spent = sum(int(re.search(rf"(?m)^{name} = (\d+)", text).group(1)) for name in waits)
+    # Then the check-in: its own 20 s, and room for a slow name lookup.
+    assert int(unit["TimeoutStopSec"][0].removesuffix("min")) * 60 >= spent + 60
     assert unit["TimeoutStartSec"] == ["1h"], "a oneshot's default is no limit"
 
 

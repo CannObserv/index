@@ -29,8 +29,8 @@ ExecStart=/usr/local/bin/qdrant-backup.py run
 ExecStopPost=/usr/local/bin/qdrant-backup.py finish
 # A oneshot's default is no limit, and the timer can't start an active unit.
 TimeoutStartSec=1h
-# finish waits up to 240 s for a killed run's snapshot to land.
-TimeoutStopSec=6min
+# After a killed run, finish watches 240 s for its snapshot to land.
+TimeoutStopSec=7min
 
 # The counts it leaves for `qdrant-recovery.sh check`, and the run's state.
 StateDirectory=qdrant-backup
