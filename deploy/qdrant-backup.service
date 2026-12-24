@@ -7,9 +7,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-# A static system user (deploy/README.md, "Backup"), in no other group. Not
-# DynamicUser=: on systemd 255 ExecStopPost= then can't read the credentials,
-# after a clean exit, a timeout or a kill alike (#93, measured).
+# A static system user (deploy/README.md, "Backup"), in no other group.
 User=qdrant-backup
 Group=qdrant-backup
 # index-inflight.sh reads two units' journals.
@@ -22,6 +20,11 @@ EnvironmentFile=/etc/socraticode/qdrant-backup.env
 LoadCredential=qdrant:/etc/socraticode/qdrant.key
 LoadCredential=gcs:/etc/socraticode/gcs-backup.json
 LoadCredential=status:/etc/patching-hosts/status-checkin.key
+# The script reads them here, not in $CREDENTIALS_DIRECTORY: systemd 255 hides
+# that from ExecStopPost= in a unit with a mount namespace, which most of the
+# settings below give it (#93, measured). `-`: with no credentials, finish
+# still runs.
+BindReadOnlyPaths=-%d:/run/qdrant-backup/credentials
 
 ExecStart=/usr/local/bin/qdrant-backup.py run
 # The one cleanup, and the check-in, however the run ended. `systemctl start`

@@ -246,14 +246,14 @@ class Host:
 
     def __init__(self, tmp: Path, url: str, pem: str) -> None:
         self.tmp = tmp
-        for d in ("creds", "state", "runtime", "store/collections", "etc", "bin"):
+        for d in ("runtime/credentials", "state", "store/collections", "etc", "bin"):
             (tmp / d).mkdir(parents=True)
         (tmp / "store/collections/segment").write_bytes(b"x" * 100_000)
         sa = {"client_email": "b@p.iam", "private_key": pem, "token_uri": f"{url}/token"}
-        for d, gcs in (("creds", "gcs"), ("etc", "gcs-backup.json")):
+        for d, gcs in (("runtime/credentials", "gcs"), ("etc", "gcs-backup.json")):
             (tmp / d / gcs).write_text(json.dumps(sa))
-        (tmp / "creds/qdrant").write_text(QDRANT_KEY + "\n")
-        (tmp / "creds/status").write_text(STATUS_KEY + "\n")
+        (tmp / "runtime/credentials/qdrant").write_text(QDRANT_KEY + "\n")
+        (tmp / "runtime/credentials/status").write_text(STATUS_KEY + "\n")
         (tmp / "etc/qdrant-backup.env").write_text(
             f"# comment\nBACKUP_BUCKET={BUCKET}\nBACKUP_MONITOR_ID={MONITOR}\n"
         )
@@ -299,7 +299,6 @@ class Host:
             env |= {
                 "BACKUP_BUCKET": BUCKET,
                 "BACKUP_MONITOR_ID": MONITOR,
-                "CREDENTIALS_DIRECTORY": str(self.tmp / "creds"),
                 "STATE_DIRECTORY": str(self.tmp / "state"),
                 "RUNTIME_DIRECTORY": str(self.tmp / "runtime"),
                 "SERVICE_RESULT": result,

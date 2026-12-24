@@ -893,7 +893,8 @@ the fallback.
 
 **A run** (`qdrant-backup.py run`, as the system user `qdrant-backup`, with no
 Docker access):
-1. refuses unless `/` can hold the snapshot at its largest and keep 2 GiB free;
+1. refuses unless `/` can hold the snapshot twice and keep 2 GiB free: Qdrant
+   needs 1.8 times its size for some seconds (2026-12-24);
 2. counts every collection, and keeps the counts in
    `/var/lib/qdrant-backup/`, in `qdrant-recovery.sh check`'s format;
 3. has Qdrant take a full snapshot, and streams it to
@@ -922,7 +923,7 @@ recovery point, a step that restarts Qdrant reports no counts. Run `sudo
 qdrant-recovery.sh check /var/lib/qdrant-backup/qdrant-counts-<UTC>.txt` after
 it, with the newest file.
 
-**The alerts** (`co-index-qdrant-backup`), by `kind`:
+**The alerts** (`co-index-backup`), by `kind`:
 
 | `kind` | Means | Do |
 |---|---|---|
