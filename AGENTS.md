@@ -93,7 +93,7 @@ exe.dev VM `co-index` (`pdx`, 2 vCPU / 8 GB / 30 GB, proxy `private`), tailnet n
 | `otelcol.service` | Docker, `otelcol-contrib` pinned by digest, OTLP/HTTP `:4318` on the tailnet address only; allowlisted JSONL in `/var/lib/otelcol`, root-only (D21) | the knob's `health` line; `otel:collector`, `otel:write`, `otel:memory` |
 | `otelcol-retention.timer` | daily 03:30 UTC: zstd, 90-day prune, 1 GiB cap | `sudo journalctl -u otelcol-retention`; `otel:retention` |
 | `qdrant-cert-renew.timer` | weekly, `Persistent=true` | `systemctl list-timers` |
-| `qdrant-backup.timer` | Sundays 06:30 UTC: a full snapshot to Cloud Storage, kept 14 days (D23) | `sudo journalctl -u qdrant-backup`; `co-index-qdrant-backup` alerts |
+| `qdrant-backup.timer` | Sundays 06:30 UTC: a full snapshot to Cloud Storage, kept 14 days (D23) | `sudo journalctl -u qdrant-backup`; `co-index-backup` alerts |
 | `index-checkin.timer` | every 10 min → co-status's dead-man's timer (CannObserv/status) | a missed check-in alerts there |
 | `cannobserv-disk-gc.timer` | the cohort disk GC, daily 05:15 UTC (#16). Provisioner's, installed by the `maintaining-host-disk` skill, not from `deploy/` | `sudo journalctl -u cannobserv-disk-gc` |
 | `cannobserv-disk-headroom.timer` | every 10 min, `/` at 85/80 → `co-index-disk-headroom` (CannObserv/status#72) | a missed check-in alerts there |

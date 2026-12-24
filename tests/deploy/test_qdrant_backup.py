@@ -17,6 +17,7 @@ import json
 import os
 import pwd
 import re
+import shutil
 import socket
 import subprocess
 import time
@@ -267,6 +268,18 @@ def test_too_little_space_is_refused_before_the_snapshot(host: Host, world: Worl
     the_alert(world, "space")
 
 
+def test_the_space_check_allows_for_two_copies(host: Host, world: World) -> None:
+    """Every collection's snapshot and the bundle of them, at worst. The first
+    real run came to 1.8 (2026-12-24)."""
+    store = host.tmp / "store/collections/segment"
+    with store.open("wb") as f:  # big enough that the host's own writes don't matter
+        os.posix_fallocate(f.fileno(), 0, 256 * 1024**2)
+    free = shutil.disk_usage(store).free
+    host.constants["RESERVE"] = free - int(1.6 * 256 * 1024**2)
+    ran, _, _ = host.cycle()
+    assert ran != 0 and "a snapshot needs" in the_alert(world, "space")
+
+
 def test_a_snapshot_qdrant_refused_isnt_waited_for(host: Host, world: World) -> None:
     world.create_status = 500
     host.constants["LAND_WAIT"] = 20
@@ -411,7 +424,8 @@ def _keys(path: Path) -> dict[str, list[str]]:
 def test_the_unit_runs_as_its_own_user_with_keys_as_credentials() -> None:
     unit = _keys(UNIT)
     assert unit["User"] == ["qdrant-backup"]
-    # ExecStopPost= can't read a credential under DynamicUser= (systemd 255, #93).
+    # test_qdrant_backup_unit.py proves ExecStopPost= can read them there.
+    assert unit["BindReadOnlyPaths"] == ["-%d:/run/qdrant-backup/credentials"]
     assert "DynamicUser" not in unit
     sources = dict(c.split(":") for c in unit["LoadCredential"])
     assert sources == {

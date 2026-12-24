@@ -54,9 +54,10 @@ ETC = "/etc/socraticode"
 INFLIGHT = "/usr/local/bin/index-inflight.sh"
 OPENSSL = "/usr/bin/openssl"
 
-# Free space left after the snapshot at its largest. That's the bundle plus
-# one collection: 1.17 times its size with six equal collections (#93).
-PEAK = 1.25
+# Free space left after the snapshot at its largest. Qdrant writes every
+# collection's, then bundles them, and the disk is slow to give a bundled one
+# back: 1.8 times the snapshot's size on 2026-12-24. Two copies is the most.
+PEAK = 2
 RESERVE = 2 * 1024**3
 # Cloud Storage takes multiples of 256 KiB. Two are in memory at a time.
 CHUNK = 32 * 1024**2
@@ -143,9 +144,9 @@ def patiently(attempt):
 
 
 def credential(name, by_hand):
-    """The unit's copy, or root's own file by hand."""
-    unit = os.environ.get("CREDENTIALS_DIRECTORY")
-    with open(f"{unit}/{name}" if unit else by_hand) as f:
+    """The unit's, where BindReadOnlyPaths= puts it, or root's own file by hand."""
+    unit = os.environ.get("RUNTIME_DIRECTORY")
+    with open(f"{unit}/credentials/{name}" if unit else by_hand) as f:
         return f.read().strip()
 
 
