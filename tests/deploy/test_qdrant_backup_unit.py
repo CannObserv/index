@@ -71,6 +71,13 @@ class Unit:
         _sudo("install", "-m", "644", str(unit), str(self.path))
         _sudo("systemctl", "daemon-reload")
 
+    def limit(self, seconds: int) -> None:
+        """A shorter TimeoutStartSec=, as a drop-in."""
+        drop_in = f"[Service]\nTimeoutStartSec={seconds}\n"
+        _sudo("install", "-d", "-m", "755", f"{self.path}.d")
+        _sudo("sh", "-c", 'printf %s "$1" >"$2"', "sh", drop_in, f"{self.path}.d/limit.conf")
+        _sudo("systemctl", "daemon-reload")
+
     def start(self) -> subprocess.Popen[str]:
         return subprocess.Popen(["sudo", "-n", "systemctl", "start", self.name])
 
@@ -80,7 +87,8 @@ class Unit:
     def remove(self) -> None:
         _sudo("systemctl", "kill", "-s", "KILL", self.name, check=False)
         _sudo("systemctl", "stop", self.name, check=False)
-        _sudo("rm", "-rf", str(self.path), str(self.files), f"/var/lib/{self.name}", check=False)
+        made = (self.path, f"{self.path}.d", self.files, f"/var/lib/{self.name}")
+        _sudo("rm", "-rf", *map(str, made), check=False)
         _sudo("systemctl", "daemon-reload", check=False)
         _sudo("systemctl", "reset-failed", self.name, check=False)
 
@@ -113,7 +121,23 @@ def test_a_good_run_cleans_up_and_checks_in(unit: Unit, world: World) -> None:
     assert not Path("/run", unit.name).exists(), "a view of the credentials outlived the unit"
 
 
-def test_a_killed_run_cleans_up_and_checks_in(unit: Unit, world: World) -> None:
+def test_a_failed_run_cleans_up_and_alerts(unit: Unit, world: World) -> None:
+    """As the forced failure does: the bucket refuses the upload."""
+    world.session_status = 404
+    assert unit.start().wait(timeout=60) != 0
+    assert world.snapshots == SOMEONE_ELSES, unit.log()
+    assert [sent["variables"]["kind"] for _, sent in world.checkins] == ["upload"]
+
+
+def test_a_timed_out_run_cleans_up_and_alerts(unit: Unit, world: World) -> None:
+    world.lands_after = [3.0]  # after the timeout
+    unit.limit(2)
+    assert unit.start().wait(timeout=60) != 0
+    assert world.snapshots == SOMEONE_ELSES, unit.log()
+    assert [sent["variables"]["kind"] for _, sent in world.checkins] == ["timeout"]
+
+
+def test_a_killed_run_cleans_up_and_alerts(unit: Unit, world: World) -> None:
     world.lands_after = [1.0]
     started = unit.start()
     deadline = time.monotonic() + 20
