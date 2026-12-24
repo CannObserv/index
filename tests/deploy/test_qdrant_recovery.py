@@ -4,7 +4,7 @@ It's the recovery point and check for the steps ``patching-hosts`` doesn't
 run: a Docker restart, a Qdrant upgrade, an engine change (deploy/README.md).
 The owner's rule is a snapshot, off the node, before any step that stops
 Qdrant: a re-index is expensive. A patching run's snapshot is
-``recovery-point.sh``'s, from the knob's ``datastore qdrant`` line. Its counts
+``qdrant-backup.service``'s, from the knob's ``backup`` line. Its counts
 file is ``BEFORE``'s format, so ``check`` takes it after a step, for the real
 query the skill's own check doesn't run.
 
