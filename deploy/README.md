@@ -936,13 +936,13 @@ this unit isn't started. What the skill's `recovery-point.sh` leaves to you:
   ```
 
   `null` means this unit, and the bulk then takes `--offnode-object <name>`.
-  Anything else is why not: its last run failed, or can't be read. It then
-  takes a local snapshot, which needs twice its size on `/` for a while, and
-  leaves about 2.9 GB there until that date. The owner copies it off the VM,
-  and the bulk takes `--offnode-sha256 <their copy's>`. To avoid that, fix the
-  cause and start this unit until it's `ok`. A unit that fails during the
-  recovery point is no fallback: the script exits 1 and records nothing, and
-  the next attempt goes local.
+  Anything else is why not: its last run failed or can't be read, or no run of
+  it is on record. The script then takes a local snapshot, which needs twice
+  its size on `/` for a while, and leaves about 2.9 GB there until that date.
+  The owner copies it off the VM, and the bulk takes `--offnode-sha256 <their
+  copy's>`. To avoid that, fix the cause, then start this unit by hand first.
+  A unit that fails during the recovery point is no fallback: the script exits
+  1 and records nothing, and the next attempt goes local.
 - **Never paste its raw output in public.** It prints this unit's log, on
   stderr and in `backup[].journal`, whether the run succeeded or not. The
   `gs://` line there holds the bucket's name, and a failed upload's message can

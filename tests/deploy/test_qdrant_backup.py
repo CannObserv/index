@@ -519,6 +519,7 @@ def test_the_runbook_says_when_a_patching_run_takes_a_local_snapshot() -> None:
     assert "if its last run succeeded" in text
     assert "backup_regime.backups[].not_used" in text
     assert "`--offnode-object" in text and "`--offnode-sha256" in text
+    assert "no run of it is on record" in text
     assert "exits 1" in text, "a unit that fails in the run itself is no fallback"
 
 
