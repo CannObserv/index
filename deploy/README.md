@@ -944,8 +944,10 @@ this unit isn't started. What the skill's `recovery-point.sh` leaves to you:
   recovery point is no fallback: the script exits 1 and records nothing, and
   the next attempt goes local.
 - **Never paste its raw output in public.** It prints this unit's log, on
-  stderr and in `backup[].journal`, and the `gs://` line there holds the
-  bucket's name. Post only the counts and `backup[].object`.
+  stderr and in `backup[].journal`, whether the run succeeded or not. The
+  `gs://` line there holds the bucket's name, and a failed upload's message can
+  quote it too. The same goes for `journalctl -u qdrant-backup`. Post only the
+  counts and `backup[].object`.
 
 **The alerts** (`co-index-backup`), by `kind`:
 

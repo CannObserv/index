@@ -527,6 +527,8 @@ def test_the_runbook_keeps_a_patching_runs_raw_output_private() -> None:
     text = _patching_run()
     assert "Never paste its raw output in public" in text
     assert "`backup[].journal`" in text and "`backup[].object`" in text
+    assert "`journalctl -u qdrant-backup`" in text
+    assert "failed upload" in text, "its message can quote the name with no gs://"
 
 
 def test_the_runbook_empties_the_fetched_copy_and_gives_the_measured_times() -> None:
