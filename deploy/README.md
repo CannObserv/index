@@ -1013,7 +1013,10 @@ sudo rm -rf $D                                             # a rehearsal's only:
 ```
 
 If the `until` line doesn't end within a minute, read `sudo docker logs
-qdrant-restore`. To try again after the copy is emptied, remove it, and fetch.
+qdrant-restore`. To try again, start from nothing: `sudo docker rm -f
+qdrant-restore`, then `sudo rm -rf $D`, and for real the half-restored store as
+well. A collection left from the first try would end the `until` line at once,
+and empty the new copy before it's unpacked.
 
 **Measured, 2026-12-24** (#93), on this host with the store serving: a 2.85 GB
 backup of 66 collections and 91,588 points. The fetch took 31 s, sha256

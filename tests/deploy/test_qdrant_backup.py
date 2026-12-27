@@ -540,6 +540,10 @@ def test_the_runbook_empties_the_fetched_copy_and_gives_the_measured_times() -> 
     )
     assert ran < emptied < ready
     assert "**Measured, 2026-12-24**" in restore
+    # A collection left from a first try would end the wait at once.
+    again = " ".join(restore.split("To try again,")[1].split("\n\n")[0].split())
+    assert "docker rm -f qdrant-restore" in again and "sudo rm -rf $D" in again
+    assert "half-restored store" in again
 
 
 # --- the patching knob
