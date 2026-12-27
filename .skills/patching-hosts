@@ -62,8 +62,9 @@ origin deb.nodesource.com follow
 # name: the certificate covers only it (D14). The key file is root-only.
 datastore qdrant qdrant.service qdrant https://index.taild0fb76.ts.net:6333 /etc/socraticode/qdrant.key
 # Its snapshot is this unit's, streamed off the VM (D23, #93), so none is left
-# on /. object= reads the object's name from the run's log without the bucket's,
-# which stays out of public records.
+# on /. If the unit's last run failed, it's a local one (deploy/README.md,
+# "Backup"). object= reads the object's name from the run's log without the
+# bucket's, which stays out of public records.
 backup qdrant-backup.service qdrant.service object=backup[[:space:]]uploaded:[[:space:]]gs://[^/]+/([^[:space:]]+\.snapshot)
 # A real search after a restart and after the reboot, as the knob user: the
 # read-only key, group qdrant-ro (D22, #40). A stored point's own vector, no

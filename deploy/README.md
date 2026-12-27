@@ -918,9 +918,34 @@ sudo qdrant-backup.py list                      # what the bucket holds
 ```
 
 **A patching run starts this unit for its recovery point** (the knob's
-`backup` line). The skill counts every collection first, and checks those
-counts after a step that restarts Qdrant and after the reboot. A Qdrant that's
-down or can't be counted stops the recovery point, and this unit isn't started.
+`backup` line), if its last run succeeded. The skill counts every collection
+first, and checks those counts after a step that restarts Qdrant and after the
+reboot. A Qdrant that's down or can't be counted stops the recovery point, and
+this unit isn't started. What the skill's `recovery-point.sh` leaves to you:
+
+- **Read `index-inflight.sh` first, and wait for 0.** Only `apply.sh` and
+  `reboot-chain.sh` read it themselves (gregoryfoster/skills#900).
+- **Pass `--retain-until <date>`,** when the run's files are to be deleted. It
+  exits 2 without one, whichever way the snapshot goes.
+- **Ask which way that is,** from the deploy checkout. Without `--approve` it
+  changes nothing and exits 3:
+
+  ```bash
+  sudo bash skills/patching-hosts/scripts/recovery-point.sh --retain-until <date> |
+    jq '.gate.backup_regime.backups[].not_used'
+  ```
+
+  `null` means this unit, and the bulk then takes `--offnode-object <name>`.
+  Anything else is why not: its last run failed, or can't be read. It then
+  takes a local snapshot, which needs twice its size on `/` for a while, and
+  leaves about 2.9 GB there until that date. The owner copies it off the VM,
+  and the bulk takes `--offnode-sha256 <their copy's>`. To avoid that, fix the
+  cause and start this unit until it's `ok`. A unit that fails during the
+  recovery point is no fallback: the script exits 1 and records nothing, and
+  the next attempt goes local.
+- **Never paste its raw output in public.** It prints this unit's log, on
+  stderr and in `backup[].journal`, and the `gs://` line there holds the
+  bucket's name. Post only the counts and `backup[].object`.
 
 **The alerts** (`co-index-backup`), by `kind`:
 

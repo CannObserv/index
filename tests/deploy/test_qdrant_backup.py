@@ -499,6 +499,36 @@ def test_the_runbook_says_a_patching_run_starts_this_unit_and_counts_first() -> 
     assert "the knob's `backup` line" in section and "counts every collection first" in section
 
 
+def _patching_run() -> str:
+    """The runbook's part on a patching run, as one line."""
+    section = " ".join(_section().split())
+    return section.split("**A patching run starts this unit")[1].split("**The alerts**")[0]
+
+
+def test_the_runbook_says_what_a_patching_run_leaves_to_you() -> None:
+    """recovery-point.sh reads no ``inflight`` and exits 2 with no date (#99)."""
+    text = _patching_run()
+    assert "`index-inflight.sh`" in text and "gregoryfoster/skills#900" in text
+    assert "`--retain-until <date>`" in text and "exits 2" in text
+
+
+def test_the_runbook_says_when_a_patching_run_takes_a_local_snapshot() -> None:
+    """The unit stands in only while its last run is good, and the bulk's
+    proof differs (recovery-point.sh's ``gate_backup``)."""
+    text = _patching_run()
+    assert "if its last run succeeded" in text
+    assert "backup_regime.backups[].not_used" in text
+    assert "`--offnode-object" in text and "`--offnode-sha256" in text
+    assert "exits 1" in text, "a unit that fails in the run itself is no fallback"
+
+
+def test_the_runbook_keeps_a_patching_runs_raw_output_private() -> None:
+    """It prints the unit's log, whose ``gs://`` line holds the bucket's name."""
+    text = _patching_run()
+    assert "Never paste its raw output in public" in text
+    assert "`backup[].journal`" in text and "`backup[].object`" in text
+
+
 def test_the_runbook_empties_the_fetched_copy_and_gives_the_measured_times() -> None:
     """Qdrant unpacks the whole archive before it restores a collection, so
     the fetched copy, the unpacked one and the store are on ``/`` together
