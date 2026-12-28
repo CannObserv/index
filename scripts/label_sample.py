@@ -71,7 +71,7 @@ DEF = {
     "would have suited it better.",
 }
 
-# --- the tags: fixed phrases, derived on the host (meanings: deploy/README.md) ---
+# --- the tags: fixed phrases, derived on the host (meanings: docs/usage-report.md) ---
 
 WRITES_FIRST = "writes first in same command"
 AFTER_EDIT = "after a file edit"

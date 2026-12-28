@@ -18,7 +18,27 @@
     {
       "name": "runbook",
       "path": "./deploy/README.md",
-      "description": "co-index host runbook: provisioning, TLS, installing a change, Node, engine change, the telemetry collector, Qdrant upgrade"
+      "description": "co-index host runbook, the entry point: what each deploy file is, the read-only key, installing a change, Node, and which doc holds each other section"
+    },
+    {
+      "name": "runbook-provisioning",
+      "path": "./docs/provisioning.md",
+      "description": "Host runbook: provisioning co-index, the tailnet ACL, TLS and its renewal"
+    },
+    {
+      "name": "runbook-collector",
+      "path": "./docs/collector.md",
+      "description": "Host runbook: the telemetry collector, its findings, install and update, the client env block, measured sizes"
+    },
+    {
+      "name": "runbook-store-operations",
+      "path": "./docs/store-operations.md",
+      "description": "Host runbook: engine change and re-embed, the weekly backup and its restore, Qdrant upgrade"
+    },
+    {
+      "name": "runbook-usage-report",
+      "path": "./docs/usage-report.md",
+      "description": "Host runbook: running and reading the usage report, and labelling its sample"
     },
     {
       "name": "key-install",

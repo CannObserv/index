@@ -91,7 +91,7 @@ restarted (#53).
 
 ```bash
 sudo docker pull "$(sed -n 's/^  \(otel\/opentelemetry-collector-contrib:.*\)$/\1/p' deploy/otelcol-run.sh)"
-# then the lines under "Installing a change", and:
+# then the lines under "Installing a change" in deploy/README.md, and:
 sudo systemctl enable --now otelcol.service otelcol-retention.timer
 sudo ss -ltnp 'sport = :4318'                     # the tailnet address only
 curl -sf -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{}' http://index:4318/v1/logs   # 200
@@ -171,7 +171,7 @@ If the file already has an `env`, add these keys to it.
 - **The VM's records then arrive** with its name in `cohort.host`.
   Check from co-index, by the attribute, not the name anywhere in a command:
   `sudo grep -c '"key":"cohort.host","value":{"stringValue":"<vm>"}' /var/lib/otelcol/events.jsonl`.
-- **It needs `:4318` in the live ACL** (above). Until then the client's
+- **It needs `:4318` in the live ACL** ([ACL](provisioning.md#acl)). Until then the client's
   exports fail, and nothing on this host hears about it. By Claude Code's
   monitoring docs (not tried here), `claude --debug-file <path>` on the VM
   shows them as `[3P telemetry]`.
@@ -249,7 +249,7 @@ than assumed: 12.5×, not 10×.
   `otel:retention` fires at 36 hours, before any file is lost.
 - **Memory is the limit, not disk.** A full 90-day read needs 2.8–4.4 GB, and
   about 5 GB was available beside Qdrant and Ollama on 2026-12-03. Read with
-  `--since` ("Usage report").
+  `--since` ([Usage report](usage-report.md)).
 
 **How far to trust it:** the heavy days were one operator burning down an
 epic with subagents, and a quieter VM writes less. Measure again in the

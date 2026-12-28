@@ -19,7 +19,7 @@ inside a knob window:
 
 1. **Measure the candidate, read-only.** Pin the new version and digest in
    `ollama-slim/Dockerfile`, build it under its own tag (the build line in
-   Contents, with the new version), and start it on loopback beside the live
+   [Contents](../deploy/README.md#contents), with the new version), and start it on loopback beside the live
    one:
 
    ```bash
@@ -31,7 +31,7 @@ inside a knob window:
 
 2. **No drift** (every collection `PASS`): set the tag in `ollama-run.sh`,
    install, and restart `ollama.service`. Then recapture the fingerprint (its
-   row in Contents), commit, and install it, and run `index-inflight.sh`: it
+   row in [Contents](../deploy/README.md#contents)), commit, and install it, and run `index-inflight.sh`: it
    must print a number. `format` means the new Ollama logs its requests or
    its inputs differently, and the gate refuses every patch step until it is
    measured again (#41). You're done.
@@ -110,8 +110,9 @@ first, and checks those counts after a step that restarts Qdrant and after the
 reboot. A Qdrant that's down or can't be counted stops the recovery point, and
 this unit isn't started. What the skill's `recovery-point.sh` leaves to you:
 
-- **Read `index-inflight.sh` first, and wait for 0.** Only `apply.sh` and
-  `reboot-chain.sh` read it themselves (gregoryfoster/skills#900).
+- **Wait out an index run.** The script reads `index-inflight.sh` itself, last,
+  and refuses on anything but 0 (gregoryfoster/skills#900). Once it reads 0,
+  run the script again.
 - **Pass `--retain-until <date>`,** when the run's files are to be deleted. It
   exits 2 without one, whichever way the snapshot goes.
 - **Ask which way that is,** from the deploy checkout. Without `--approve` it
@@ -161,7 +162,7 @@ sudo bash -c 'curl -sS -X DELETE -H @<(printf "api-key: %s\n" "$(cat /etc/socrat
 owner's (#93 has the commands). The bucket is private, deletes at 14 days, and
 grants the account `objectCreator` and `objectViewer` on it alone, so this host
 can't delete or overwrite a backup. On this host, before the lines under
-"Installing a change":
+[Installing a change](../deploy/README.md#installing-a-change):
 
 ```bash
 sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin qdrant-backup

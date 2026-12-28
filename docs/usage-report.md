@@ -17,7 +17,7 @@ sudo sh -c 'zstd -dcq /var/lib/otelcol/archive/events-*.jsonl.zst; cat /var/lib/
 
 **Memory: about 3.5 KB a record, roughly 2.4 times the input** (measured
 2026-11-27 on synthetic input: 80,000 records in 297 MB and 21 s). Ten VMs
-over 90 days come to 0.8–1.25 million records ("Sizes", #34), or 2.8–4.4 GB
+over 90 days come to 0.8–1.25 million records ([Sizes](collector.md#sizes), #34), or 2.8–4.4 GB
 of memory, on the host Qdrant and Ollama share, with about 5 GB available.
 For a routine
 read, pass `--since YYYY-MM-DD`: older records are dropped as they load. Run a
@@ -49,7 +49,7 @@ the next `--sample`.
 
 **Read it this way:**
 - **Periods** split at `docs/usage-markers.json`'s reach for the host or the
-  repo ([convention](../docs/usage-markers.md)). If nothing reached a host and
+  repo ([convention](usage-markers.md)). If nothing reached a host and
   repo, that pair has a single period, `unsplit`.
 - **An index call** is `mcp_tool` naming SocratiCode's server in
   `tool_parameters`. An `mcp_tool` record without that shape is
