@@ -19,6 +19,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from shlex import quote
 
 import pytest
 from backup_world import DEPLOY, QDRANT_KEY, Host, World, make_rsa, serving
@@ -89,6 +90,14 @@ def fill(url: str) -> None:
             ask(url, "PUT", f"/collections/{name}/points?wait=true", {"points": points})
 
 
+def runbook_emptying() -> str:
+    """The restore's lines that wait for the unpack, then empty the fetched copy."""
+    text = (DEPLOY / "README.md").read_text().split("\n### Restore\n")[1]
+    lines = [ln for ln in text.splitlines() if ln.startswith(("until ", "sudo truncate "))]
+    assert len(lines) == 2, lines
+    return "\n".join(lines)
+
+
 def test_a_backup_restores_into_a_second_qdrant(tmp_path: Path) -> None:
     world = World()
     with serving(world) as fake:
@@ -116,11 +125,34 @@ def test_a_backup_restores_into_a_second_qdrant(tmp_path: Path) -> None:
         counts = f"{copy}.counts"
         # The runbook's restore: deploy/README.md, "Backup".
         restore = ("./entrypoint.sh", "--storage-snapshot", "/snap/full.snapshot")
-        with qdrant("-v", f"{copy}:/snap/full.snapshot:ro", args=restore) as (url, _):
-            rc, out = host.call("verify", url, counts, unit=False)
-            assert rc == 0, out
-            assert "4 collections, 79 points" in out and "codebase_big" in out
+        scratch = tmp_path / "D"
+        scratch.mkdir()
+        copy.rename(scratch / "full.snapshot")
+        copy = scratch / "full.snapshot"
+        mounts = (
+            "-v",
+            f"{scratch}/storage:/qdrant/storage",
+            "-v",
+            f"{copy}:/snap/full.snapshot:ro",
+        )
+        # Started first, so it empties the copy while Qdrant restores from it.
+        emptying = subprocess.Popen(
+            ["bash", "-ec", f"D={quote(str(scratch))}\n{runbook_emptying()}"]
+        )
+        try:
+            with qdrant(*mounts, args=restore) as (url, _):
+                assert emptying.wait(timeout=30) == 0
+                assert copy.stat().st_size == 0
+                rc, out = host.call("verify", url, counts, unit=False)
+                assert rc == 0, out
+                assert "4 collections, 79 points" in out and "codebase_big" in out
 
-            ask(url, "POST", "/collections/codebase_small/points/delete?wait=true", {"points": [1]})
-            rc, out = host.call("verify", url, counts, unit=False)
-            assert rc != 0 and "codebase_small: 7, now 6" in out
+                gone = {"points": [1]}
+                ask(url, "POST", "/collections/codebase_small/points/delete?wait=true", gone)
+                rc, out = host.call("verify", url, counts, unit=False)
+                assert rc != 0 and "codebase_small: 7, now 6" in out
+        finally:
+            emptying.kill()
+            emptying.wait()
+            # Root's, from the container: pytest couldn't remove it.
+            subprocess.run(["sudo", "-n", "rm", "-rf", str(scratch / "storage")], check=True)

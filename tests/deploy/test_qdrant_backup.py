@@ -491,6 +491,86 @@ def test_the_runbooks_restore_is_the_one_the_suite_runs() -> None:
         assert f"qdrant-backup.py {command}" in section
 
 
-def test_the_runbook_says_a_backup_unit_leaves_the_count_check_to_you() -> None:
-    """recovery-point.sh records counts for its own dump only (#93)."""
-    assert "qdrant-recovery.sh check /var/lib/qdrant-backup/qdrant-counts-" in _section()
+def test_the_runbook_says_a_patching_run_starts_this_unit_and_counts_first() -> None:
+    """The skill counts a Qdrant its ``backup`` line covers before it starts
+    the unit (gregoryfoster/skills#848), so no check is left to do by hand."""
+    section = " ".join(_section().split())
+    assert "count check is yours" not in section
+    assert "the knob's `backup` line" in section and "counts every collection first" in section
+
+
+def _patching_run() -> str:
+    """The runbook's part on a patching run, as one line."""
+    section = " ".join(_section().split())
+    return section.split("**A patching run starts this unit")[1].split("**The alerts**")[0]
+
+
+def test_the_runbook_says_what_a_patching_run_leaves_to_you() -> None:
+    """recovery-point.sh reads no ``inflight`` and exits 2 with no date (#99)."""
+    text = _patching_run()
+    assert "`index-inflight.sh`" in text and "gregoryfoster/skills#900" in text
+    assert "`--retain-until <date>`" in text and "exits 2" in text
+
+
+def test_the_runbook_says_when_a_patching_run_takes_a_local_snapshot() -> None:
+    """The unit stands in only while its last run is good, and the bulk's
+    proof differs (recovery-point.sh's ``gate_backup``)."""
+    text = _patching_run()
+    assert "if its last run succeeded" in text
+    assert "backup_regime.backups[].not_used" in text
+    assert "`--offnode-object" in text and "`--offnode-sha256" in text
+    assert "no run of it is on record" in text
+    assert "exits 1" in text, "a unit that fails in the run itself is no fallback"
+
+
+def test_the_runbook_keeps_a_patching_runs_raw_output_private() -> None:
+    """It prints the unit's log, whose ``gs://`` line holds the bucket's name."""
+    text = _patching_run()
+    assert "Never paste its raw output in public" in text
+    assert "`backup[].journal`" in text and "`backup[].object`" in text
+    assert "`journalctl -u qdrant-backup`" in text
+    assert "failed upload" in text, "its message can quote the name with no gs://"
+
+
+def test_the_runbook_empties_the_fetched_copy_and_gives_the_measured_times() -> None:
+    """Qdrant unpacks the whole archive before it restores a collection, so
+    the fetched copy, the unpacked one and the store are on ``/`` together
+    unless the first is emptied (measured on the live store, #93)."""
+    restore = _section().split("\n### Restore\n")[1]
+    ran, emptied, ready = (
+        restore.index(words)
+        for words in ("--storage-snapshot", "truncate -s 0 $D/full.snapshot", "/readyz")
+    )
+    assert ran < emptied < ready
+    assert "**Measured, 2026-12-24**" in restore
+    # A collection left from a first try would end the wait at once.
+    again = " ".join(restore.split("To try again,")[1].split("\n\n")[0].split())
+    assert "docker rm -f qdrant-restore" in again and "sudo rm -rf $D" in again
+    assert "half-restored store" in again
+
+
+# --- the patching knob
+
+
+def _knob_lines(directive: str) -> list[str]:
+    text = (REPO_ROOT / ".skills" / "patching-hosts").read_text()
+    return [ln for ln in text.splitlines() if ln.split()[:1] == [directive]]
+
+
+def test_a_patching_run_takes_its_recovery_point_from_this_unit() -> None:
+    """``KNOB`` is the pattern the log test above matches a run's log against."""
+    assert _knob_lines("backup") == [f"backup {UNIT.name} qdrant.service object={KNOB}"]
+    [datastore] = _knob_lines("datastore")
+    assert datastore.split()[1:3] == ["qdrant", "qdrant.service"]
+
+
+def test_no_patching_step_overlaps_the_scheduled_run() -> None:
+    """From the timer's start through the longest run and its cleanup."""
+    [(day, clock)] = re.findall(r"^(\w{3}) \S+ (\d\d:\d\d):00 UTC$", _keys(TIMER)["OnCalendar"][0])
+    unit = _keys(UNIT)
+    hours = int(unit["TimeoutStartSec"][0].removesuffix("h"))
+    longest = hours * 60 + int(unit["TimeoutStopSec"][0].removesuffix("min"))
+    [span] = [ln.split()[1] for ln in _knob_lines("quiet") if ln.split()[2:3] == [day]]
+    start, end = (int(t[:2]) * 60 + int(t[3:]) for t in span.split("-"))
+    begins = int(clock[:2]) * 60 + int(clock[3:])
+    assert start <= begins and end >= begins + longest

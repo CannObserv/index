@@ -13,6 +13,8 @@ window Thu 05:15-11:45
 # renews through tailscaled, which a step's restart would cut short. It no
 # longer restarts Qdrant: Qdrant reloads the certificate itself (#52).
 quiet 04:00-05:05 Mon
+# qdrant-backup.timer: Sun 06:30, up to 1 h and a 7 min cleanup (D23, #93).
+quiet 06:30-07:40 Sun
 
 # The hourly patch-due check (#77, gregoryfoster/skills#625): co-status's
 # co-index-patch-due (CannObserv/status#207). The defaults: the tenant's key in
@@ -55,10 +57,15 @@ hold tailscale tailscale
 # at 600. A nodejs upgrade restarts nothing the knob declares.
 origin deb.nodesource.com follow
 
-# Qdrant's recovery point, taken by recovery-point.sh and checked after a
-# restart (gregoryfoster/skills#367). The URL is the name: the certificate
-# covers only it (D14). The key file is root-only.
+# Qdrant: recovery-point.sh counts every collection, and the counts are
+# checked after a restart (gregoryfoster/skills#367, #848). The URL is the
+# name: the certificate covers only it (D14). The key file is root-only.
 datastore qdrant qdrant.service qdrant https://index.taild0fb76.ts.net:6333 /etc/socraticode/qdrant.key
+# Its snapshot is this unit's, streamed off the VM (D23, #93), so none is left
+# on /. If the unit's last run failed, it's a local one (deploy/README.md,
+# "Backup"). object= reads the object's name from the run's log without the
+# bucket's, which stays out of public records.
+backup qdrant-backup.service qdrant.service object=backup[[:space:]]uploaded:[[:space:]]gs://[^/]+/([^[:space:]]+\.snapshot)
 # A real search after a restart and after the reboot, as the knob user: the
 # read-only key, group qdrant-ro (D22, #40). A stored point's own vector, no
 # Ollama, so a client's index run can't fail it (#46); it must come back on
