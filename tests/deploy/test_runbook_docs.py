@@ -21,7 +21,7 @@ from runbook import ENTRY, PART_OF, REPO_ROOT, RUNBOOK_DOCS, TASK_DOCS, name
 ROW = re.compile(r"^\| \[[^\]]+\]\(\.\./(docs/[a-z-]+\.md)\) \| (.+) \|$", re.M)
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 #: ``deploy/README.md, "Backup"``, once comment markers and line ends are gone.
-POINTER = re.compile(r'deploy/README\.md`?, \\?"([^"\\]+)\\?"')
+POINTER = re.compile(r'((?:deploy|docs)/[\w-]+\.md)`?, \\?"([^"\\]+)\\?"')
 
 
 def _prose(text: str) -> str:
@@ -67,9 +67,11 @@ def test_the_table_names_what_moved(doc: Path) -> None:
     assert [n for n in set(named) - set(_headings(doc)) if f"**{n}" not in text] == []
 
 
-def test_every_old_pointer_resolves() -> None:
-    """A tracked file's ``deploy/README.md, "X"`` is a heading there, or in the table."""
-    known = {*_headings(ENTRY), *(n for names in _table().values() for n in names)}
+def test_every_pointer_resolves() -> None:
+    """A tracked file's ``deploy/README.md, "X"`` is a heading there, or in the
+    table. One that names a task doc is among that doc's names in the table."""
+    table = _table()
+    known = {**table, name(ENTRY): [*_headings(ENTRY), *(n for ns in table.values() for n in ns)]}
     tracked = subprocess.run(
         ["git", "ls-files", "deploy", "scripts", "tests", "docs", ".skills", "AGENTS.md"],
         cwd=REPO_ROOT,
@@ -77,15 +79,16 @@ def test_every_old_pointer_resolves() -> None:
         text=True,
         check=True,
     ).stdout.split()
-    found: dict[str, str] = {}
+    found: list[tuple[str, str, str]] = []
     for path in tracked:
         file = REPO_ROOT / path
         if file == Path(__file__) or not file.is_file():
             continue
         flat = " ".join(re.sub(r"^\s*#+ ", "", ln) for ln in file.read_text().splitlines())
-        found |= {f"{path}: {to}": to for to in POINTER.findall(" ".join(flat.split()))}
-    assert any(p.startswith("deploy/") for p in found), "the control: installed files carry them"
-    assert [p for p, to in found.items() if to not in known] == []
+        found += [(path, *to) for to in POINTER.findall(" ".join(flat.split())) if to[0] in known]
+    assert any(p.startswith("deploy/") for p, _, _ in found), "the control: installed files do"
+    assert any(doc != name(ENTRY) for _, doc, _ in found), "the control: so do the new pointers"
+    assert [f for f in found if f[2] not in known[f[1]]] == []
 
 
 @pytest.mark.parametrize("doc", RUNBOOK_DOCS, ids=name)
