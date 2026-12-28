@@ -41,12 +41,11 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from runbook import PROVISIONING, REPO_ROOT
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-README = REPO_ROOT / "deploy" / "README.md"
 DESIGN = REPO_ROOT / "docs" / "plans" / "2026-09-11-shared-qdrant-vm-design.md"
 CHECKIN = REPO_ROOT / "deploy" / "index-checkin.sh"
-DOCS = [README, DESIGN]
+DOCS = [PROVISIONING, DESIGN]
 BUILD_PHASE = "BUILD PHASE ONLY"
 STORE_DST = "tag:index:6333,11434,4318"
 HOST = "co-index"

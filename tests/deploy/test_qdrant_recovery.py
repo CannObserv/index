@@ -1,7 +1,7 @@
 """Behaviour tests for deploy/qdrant-recovery.sh, Qdrant's recovery point (#9, #30).
 
 It's the recovery point and check for the steps ``patching-hosts`` doesn't
-run: a Docker restart, a Qdrant upgrade, an engine change (deploy/README.md).
+run: a Docker restart, a Qdrant upgrade, an engine change (docs/store-operations.md).
 The owner's rule is a snapshot, off the node, before any step that stops
 Qdrant: a re-index is expensive. A patching run's snapshot is
 ``qdrant-backup.service``'s, from the knob's ``backup`` line. Its counts

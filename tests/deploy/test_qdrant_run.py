@@ -11,7 +11,7 @@ owner turned it off on 2026-10-23.
 The image is a version and a digest, so the bundle the guard checked is the
 one that runs. v1.17.0's bundle held G3, as did v1.18.3's and v1.19.2's; the
 first without it is v1.20.0 (Debian's ``ca-certificates 20250419+deb13u1``).
-An upgrade goes one minor version at a time: deploy/README.md, "Qdrant
+An upgrade goes one minor version at a time: docs/store-operations.md, "Qdrant
 upgrade".
 """
 
@@ -65,7 +65,7 @@ def test_the_image_bundle_parses() -> None:
 
 def test_the_image_trusts_no_distrusted_root() -> None:
     found = DISTRUSTED & set(trusted_cns(_image()))
-    assert not found, f"{sorted(found)}: upgrade (deploy/README.md, Qdrant upgrade)"
+    assert not found, f"{sorted(found)}: upgrade (docs/store-operations.md, Qdrant upgrade)"
 
 
 def test_the_certificate_is_reloaded_hourly() -> None:

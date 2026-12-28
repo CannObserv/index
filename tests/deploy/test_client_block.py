@@ -23,10 +23,9 @@ added to either alone is drift.
 
 import json
 import re
-from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-README = REPO_ROOT / "deploy" / "README.md"
+from runbook import COLLECTOR, REPO_ROOT
+
 DESIGN = REPO_ROOT / "docs" / "plans" / "2026-11-04-index-usage-telemetry-design.md"
 OTELCOL = REPO_ROOT / "deploy" / "otelcol.yaml"
 
@@ -51,7 +50,7 @@ def _section(text: str, heading: str) -> str:
 
 def _runbook_block() -> dict[str, str]:
     """The ``env`` object in the runbook's one client block."""
-    body = _section(README.read_text(), "### Clients")
+    body = _section(COLLECTOR.read_text(), "### Clients")
     blocks = re.findall(r"```json\n(.*?)```", body, re.DOTALL)
     assert len(blocks) == 1, f"one json block under ### Clients, found {len(blocks)}"
     parsed = json.loads(blocks[0])
