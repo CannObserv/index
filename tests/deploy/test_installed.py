@@ -97,8 +97,8 @@ def _tracked() -> set[str]:
 
 def _runbook_installs() -> dict[str, tuple[Path, int]]:
     """What the runbook's ``sudo install`` lines install, in any of its docs,
-    as ``INSTALLED`` maps it: sources globbed from the repo root, a destination ending ``/``
-    taking each source's name."""
+    as ``INSTALLED`` maps it: sources globbed from the repo root, a
+    destination ending ``/`` taking each source's name."""
     found: dict[str, tuple[Path, int]] = {}
     for line in (ln for doc in RUNBOOK_DOCS for ln in doc.read_text().splitlines()):
         words = line.split()
