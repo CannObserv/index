@@ -82,6 +82,8 @@ _NOT_A_SHIP = ("Dependabot", "refresh PR", "hand route")
 _UP_TO_DATE = re.compile(
     r"(?i:up[ -]to[ -]date|behind\s+`?(?:origin/)?main\b)|\bBEHIND\b|--is-ancestor"
 )
+# A store's collections brought up to date by an index run: not a branch (#104).
+_COLLECTIONS = re.compile(r"(?i)collections up to date")
 
 # The script's own run doing the post-merge pass: the skill does it (#80).
 _SAME_RUN = re.compile(r"(?i)\bsame (?:invocation|run|call)\b")
@@ -168,9 +170,13 @@ def test_docs_prescribe_a_pull():
     assert pulls >= 4, "the doctor guard checks nothing if no doc prescribes a pull"
 
 
+def _assumes_strict(clause: str) -> bool:
+    return bool(_UP_TO_DATE.search(_COLLECTIONS.sub("", clause))) and "strict" not in clause
+
+
 @pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.relative_to(REPO_ROOT).as_posix())
 def test_no_doc_assumes_strict(doc: Path):
-    hits = [c for c in _clauses(doc.read_text()) if _UP_TO_DATE.search(c) and "strict" not in c]
+    hits = [c for c in _clauses(doc.read_text()) if _assumes_strict(c)]
     assert not hits, f"{doc.name} treats being behind main as a stop; strict is off (#80): {hits}"
 
 
@@ -185,7 +191,13 @@ def test_no_doc_assumes_strict(doc: Path):
     ],
 )
 def test_strict_claims_are_caught(claim: str):
-    assert _UP_TO_DATE.search(claim)
+    assert _assumes_strict(claim)
+
+
+def test_collections_are_not_a_branch():
+    ours = "Each client's next index run brings its own collections up to date."
+    assert not _assumes_strict(ours)
+    assert _assumes_strict(f"{ours[:-1]}, once the head is up to date with `main`")
 
 
 def test_strict_off_is_recorded():

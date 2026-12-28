@@ -41,6 +41,7 @@ from backup_world import (
     make_rsa,
     serving,
 )
+from runbook import STORE_OPERATIONS
 
 
 @pytest.fixture(scope="session")
@@ -472,7 +473,7 @@ def test_the_units_user_and_files_are_in_place() -> None:
 
 
 def _section() -> str:
-    text = (REPO_ROOT / "deploy" / "README.md").read_text()
+    text = STORE_OPERATIONS.read_text()
     return text.split("\n## Backup\n")[1].split("\n## ")[0]
 
 
@@ -506,9 +507,12 @@ def _patching_run() -> str:
 
 
 def test_the_runbook_says_what_a_patching_run_leaves_to_you() -> None:
-    """recovery-point.sh reads no ``inflight`` and exits 2 with no date (#99)."""
+    """recovery-point.sh reads ``inflight`` itself, refuses on anything but 0
+    (gregoryfoster/skills#900), and exits 2 with no date (#99)."""
     text = _patching_run()
     assert "`index-inflight.sh`" in text and "gregoryfoster/skills#900" in text
+    assert "refuses on anything but 0" in text
+    assert "Read `index-inflight.sh` first" not in text
     assert "`--retain-until <date>`" in text and "exits 2" in text
 
 

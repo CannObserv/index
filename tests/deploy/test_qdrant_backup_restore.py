@@ -24,6 +24,7 @@ from shlex import quote
 import pytest
 from backup_world import DEPLOY, QDRANT_KEY, Host, World, make_rsa, serving
 from collector import docker, docker_run_words
+from runbook import STORE_OPERATIONS
 
 IMAGE = next(w for w in docker_run_words(DEPLOY / "qdrant-run.sh") if w.startswith("qdrant/"))
 SIZES = {"codebase_big": 60, "codebase_small": 7, "context_a": 12, "a_symgraph_meta": 0}
@@ -92,7 +93,7 @@ def fill(url: str) -> None:
 
 def runbook_emptying() -> str:
     """The restore's lines that wait for the unpack, then empty the fetched copy."""
-    text = (DEPLOY / "README.md").read_text().split("\n### Restore\n")[1]
+    text = STORE_OPERATIONS.read_text().split("\n### Restore\n")[1]
     lines = [ln for ln in text.splitlines() if ln.startswith(("until ", "sudo truncate "))]
     assert len(lines) == 2, lines
     return "\n".join(lines)
@@ -123,7 +124,7 @@ def test_a_backup_restores_into_a_second_qdrant(tmp_path: Path) -> None:
         rc, out = host.call("fetch", found["name"], str(copy), unit=False)
         assert rc == 0, out
         counts = f"{copy}.counts"
-        # The runbook's restore: deploy/README.md, "Backup".
+        # The runbook's restore: docs/store-operations.md, "Restore".
         restore = ("./entrypoint.sh", "--storage-snapshot", "/snap/full.snapshot")
         scratch = tmp_path / "D"
         scratch.mkdir()
