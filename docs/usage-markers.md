@@ -11,7 +11,8 @@ entries that reached it.
 - A change to the Code Exploration Policy block in a repo's `AGENTS.md`.
 - A change to the SocratiCode reminder or health hook.
 - A skill change made for this purpose.
-- Collection starting on a host.
+- Collection starting on a host: the time of its first record. A new VM also
+  goes in `HOST_REPOS` in `scripts/usage_report.py`, under its `cohort.host`.
 
 **Not markers:**
 

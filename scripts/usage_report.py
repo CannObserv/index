@@ -50,6 +50,25 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SOCRATICODE_SERVERS = {"plugin_socraticode_socraticode", "socraticode"}
 # #33's proof record on co-index: not a session's.
 EXCLUDED_SESSIONS = {"host-proof-33"}
+# Each VM's repo, by its ``cohort.host`` (#108): one VM works on one repo, and
+# three VMs' clients send no ``vcs.repository.name``. Kept here, not in
+# deploy/cohort.json: only this report needs it, and that file is installed.
+HOST_REPOS = {
+    "address-validator": "address-validator",
+    "co-broker": "broker",
+    "co-index": "index",
+    "co-processor": "processor",
+    "co-provisioner": "provisioner",
+    "co-registrar": "archiver",
+    "co-replicator": "replicator",
+    "co-status": "status",
+    "co-watcher": "watcher",
+    "notifier": "notifier",
+    "observo": "observo",
+    "power-map": "power-map",
+    "usa-wa": "usa-wa",
+    "wslcb-licensing-tracker": "wslcb-licensing-tracker",
+}
 LABELS = ("exact", "semantic")
 CLASSES = ("exact", "semantic", "ambiguous")
 SWEEP_READS = 3
@@ -98,6 +117,7 @@ class Record:
     seq: int
     ts: datetime
     attrs: dict
+    repo_filled: bool = False  # the client named no repo: it's the VM's (HOST_REPOS)
 
     def num(self, key: str) -> float | int | None:
         """2.1.330 sends a tool_result's numbers as strings, an api_request's as numbers."""
@@ -201,15 +221,14 @@ def load_records(lines, since: datetime | None = None) -> Loaded:
             if key in seen:
                 out.duplicates += 1
                 continue
+            host = str(resource.get("cohort.host") or attrs.get("cohort.host") or "?")
+            named = attrs.get("vcs.repository.name") or resource.get("vcs.repository.name")
             try:
                 record = Record(
                     event=event,
-                    host=str(resource.get("cohort.host") or attrs.get("cohort.host") or "?"),
-                    repo=str(
-                        attrs.get("vcs.repository.name")
-                        or resource.get("vcs.repository.name")
-                        or "?"
-                    ),
+                    host=host,
+                    repo=str(named or HOST_REPOS.get(host, "?")),
+                    repo_filled=not named and host in HOST_REPOS,
                     session=session,
                     prompt=str(attrs.get("prompt.id") or ""),
                     seq=int(attrs.get("event.sequence") or 0),
@@ -1074,6 +1093,9 @@ def analyse(
     for r in apis:
         pre = SUBAGENT if r.get("agent_id") else ""
         counts[(r.host, r.repo, period(r))][pre + "api_requests"] += 1
+    for r in records:
+        if r.repo_filled:
+            counts[(r.host, r.repo, period(r))]["repo_filled"] += 1
 
     classification = []
     for scope_key, scope in _scopes(calls, period):
@@ -1277,7 +1299,14 @@ COUNT_ORDER = [
     "followup:prompts",
     "tool_calls",
     "api_requests",
+    "repo_filled",
 ]
+
+
+def _tally(records: list[Record]) -> str:
+    """``3 records in 2 sessions``."""
+    n, s = len(records), len({(r.host, r.session) for r in records})
+    return f"{n} record{'' if n == 1 else 's'} in {s} session{'' if s == 1 else 's'}"
 
 
 def write_report(out: Path, loaded: Loaded, result: Analysis, args, sample_rows) -> None:
@@ -1343,6 +1372,16 @@ def write_report(out: Path, loaded: Loaded, result: Analysis, args, sample_rows)
         f"excluded (proof sessions) {loaded.excluded}"
         + (f", before since {args.since:%Y-%m-%d} {loaded.before_since}." if args.since else ".")
     )
+    filled = [r for r in loaded.records if r.repo_filled]
+    unnamed = [r for r in loaded.records if r.repo == "?"]
+    md += [
+        "",
+        f"**Repos filled in:** {_tally(filled)} name{'s' if len(filled) == 1 else ''} no repo "
+        "(no `vcs.repository.name`) and count under their VM's (`HOST_REPOS`; `repo_filled` in "
+        "the counts). That includes any session run outside the VM's checkout. "
+        f"{_tally(unnamed)} stay{'s' if len(unnamed) == 1 else ''} under `?`: no repo, and no "
+        "VM the map knows.",
+    ]
     md += ["", "## Markers", ""]
     md.append(
         "A marker splits only the hosts and repos its reach names. One it hasn't reached is "

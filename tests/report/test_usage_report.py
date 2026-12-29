@@ -211,6 +211,31 @@ def test_the_repo_is_read_from_the_resource_when_the_record_lacks_it() -> None:
     assert r.repo == "notifier"
 
 
+def test_a_record_without_a_repo_name_takes_its_vms_repo() -> None:
+    """#108: three VMs' clients send no ``vcs.repository.name``, and 38% of the
+    cohort's records filed under ``?``. A VM works on one repo, so its host names it."""
+    lines = [
+        export([tool("Read", repo=None), api(repo=None)], host="co-registrar"),
+        export([tool("Read", repo="notifier")], host="co-replicator"),
+        export([tool("Read", repo=None)], host="co-unknown"),
+    ]
+    recs = ur.load_records(lines).records
+    assert [(r.repo, r.repo_filled) for r in recs] == [
+        ("archiver", True),
+        ("archiver", True),
+        ("notifier", False),  # a name the client sent always wins
+        ("?", False),
+    ]
+
+
+def test_each_cohort_repo_has_one_vm_in_the_map() -> None:
+    """``deploy/cohort.json`` is the cohort's one repo list (#38): the map follows it."""
+    repos = {r["repo"] for r in json.loads((REPO_ROOT / "deploy/cohort.json").read_text())["repos"]}
+    assert sorted(ur.HOST_REPOS.values()) == sorted(repos), (
+        "a repo joined or left deploy/cohort.json: give HOST_REPOS its VM's cohort.host"
+    )
+
+
 def test_a_missing_size_stays_missing_never_zero() -> None:
     """2.1.330 omits it on a record with ``error_type``."""
     loaded = ur.load_records([export([tool("Bash", None, None, size=None)])])
@@ -760,6 +785,15 @@ def test_sibling_access_is_split_by_route(rec, route) -> None:
     assert sum(count(r, f"sibling:{x}") for x in ("clone", "fetch", "read")) == 1
 
 
+def test_a_vm_reading_its_own_checkout_reaches_no_sibling_without_a_repo_name() -> None:
+    """#108: with the repo as ``?``, its own checkout counted as a sibling's."""
+    own, sibling = _read("/home/exedev/archiver/a.py"), _read("/home/exedev/notifier/a.py")
+    own["vcs.repository.name"] = sibling["vcs.repository.name"] = None
+    loaded = ur.load_records([export([own, sibling], host="co-registrar")])
+    r = ur.analyse(loaded.records, markers=[], cohort=COHORT | {"archiver"})
+    assert count(r, "sibling:read", host="co-registrar", repo="archiver") == 1
+
+
 def test_linked_searches_are_counted_beside_sibling_access() -> None:
     """CR 45: both measures, side by side, as the design reads them."""
     r = analyse(
@@ -941,6 +975,23 @@ def test_a_record_before_every_marker_is_before_the_first() -> None:
     assert count(r, "index_calls", period="before collection-on-co-index") == 1
 
 
+def test_a_marker_that_reaches_a_repo_splits_a_vm_that_never_names_it() -> None:
+    """#108: under ``?``, no repo's marker could reach those three VMs."""
+    recs = [
+        index_call(repo=None, ts="2026-11-28T11:00:00.000Z"),
+        index_call(repo=None, ts="2026-11-28T13:00:00.000Z"),
+        api(repo=None, ts="2026-11-28T13:00:01.000Z"),
+    ]
+    at = "2026-11-28T12:00:00Z"
+    marker = {"id": "policy-v3", "date": at, "reach": [{"repo": "archiver", "at": at}]}
+    r = analyse(recs, host="co-registrar", markers=[marker])
+    on = {"host": "co-registrar", "repo": "archiver"}
+    assert count(r, "index_calls", **on, period="before policy-v3") == 1
+    assert count(r, "index_calls", **on, period="from policy-v3") == 1
+    assert count(r, "repo_filled", **on, period="before policy-v3") == 1
+    assert count(r, "repo_filled", **on, period="from policy-v3") == 2  # requests too
+
+
 def test_a_host_and_repo_no_marker_reached_is_one_unsplit_period() -> None:
     r = analyse([index_call(repo="notifier")], host="co-notifier", markers=MARKERS)
     keys = [k for k in r.counts if k[0] == "co-notifier"]
@@ -977,6 +1028,13 @@ def test_the_report_lists_each_markers_left_out_pairs(tmp_path) -> None:
 def test_the_committed_markers_load() -> None:
     markers = ur.load_markers(REPO_ROOT / "docs" / "usage-markers.json")
     assert markers[0]["id"] == "collection-on-co-index"
+
+
+def test_the_committed_markers_name_only_known_vms() -> None:
+    """A mistyped host would reach nothing, and its VM would read as unsplit."""
+    markers = ur.load_markers(REPO_ROOT / "docs" / "usage-markers.json")
+    hosts = {reach["host"] for m in markers for reach in m["reach"] if "host" in reach}
+    assert hosts <= set(ur.HOST_REPOS), hosts - set(ur.HOST_REPOS)
 
 
 @pytest.mark.parametrize(
@@ -1215,6 +1273,35 @@ def test_the_report_reads_stdin_and_writes_markdown_and_csvs_private(tmp_path) -
     report = (out / "report.md").read_text()
     for term in ("cost_usd", "estimate", "different tasks", "Agreement", "floor", "`subagent:`"):
         assert term in report, term
+
+
+def test_the_report_says_which_repos_it_filled_in_and_what_stays_unnamed(tmp_path) -> None:
+    """#108: a filled-in repo is said, never passed off as the client's."""
+    out = tmp_path / "data"
+    lines = [
+        export([tool("Read")]),
+        export([tool("Read", repo=None), api(repo=None)], host="co-registrar"),
+        export([tool("Read", repo=None, session="s2")], host="co-registrar"),
+        export([tool("Read", repo=None)], host="co-unknown"),
+    ]
+    assert _run("\n".join(lines) + "\n", "-", out=out).returncode == 0
+    report = (out / "report.md").read_text()
+    assert "3 records in 2 sessions name no repo" in report
+    assert "1 record in 1 session stays under `?`" in report
+    assert "co-registrar · archiver" in report and "co-registrar · ?" not in report
+    with (out / "counts.csv").open() as fh:
+        filled = [r for r in csv.DictReader(fh) if r["measure"] == "repo_filled"]
+    assert [(r["host"], r["repo"], r["value"]) for r in filled] == [
+        ("co-registrar", "archiver", "3")
+    ]
+
+
+def test_a_report_with_every_repo_named_says_so(tmp_path) -> None:
+    out = tmp_path / "data"
+    assert _run(_sample_lines(), "-", out=out).returncode == 0
+    report = (out / "report.md").read_text()
+    assert "0 records in 0 sessions name no repo" in report
+    assert "0 records in 0 sessions stay under `?`" in report
 
 
 def test_the_summary_and_tables_carry_no_command_or_query_text(tmp_path) -> None:

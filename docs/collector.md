@@ -183,9 +183,9 @@ If the file already has an `env`, add these keys to it.
   loopback capture by design.
   The exports were `http/protobuf`, read by `Content-Type` on the wire on
   2026-12-03.
-- **The CLI is not confirmed.** co-index's is 2.1.309, and it exported nothing
-  to `:4318`. #54's loopback capture showed it sends the same MCP shape as
-  the extension.
+- **The CLI exports too** (#108). co-index's is 2.1.309, and on 2026-12-25 it
+  sent 25 records, the store's first of that version from this host. None had
+  arrived during the pilot (#34). They carry no repo name.
 - **Claude Code ≥ 2.1.310** is needed for `agent_id`. Subagents share their
   parent's `session.id` and `prompt.id`, and `agent_id` tells them apart. No
   record carries `parent_agent_id` (2.1.330 to 2.1.334).
