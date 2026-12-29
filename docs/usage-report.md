@@ -54,10 +54,10 @@ the next `--sample`.
 - **The repo** is the client's `vcs.repository.name`. A record without one
   takes its VM's repo from `HOST_REPOS`, since a VM works on one repo (#108:
   `co-registrar`, `co-replicator` and `co-processor` had sent none by
-  2026-12-29). The
-  report counts what it filled, as `repo_filled` and in its opening lines. A
-  record from a host the map doesn't know stays under `?`. Counts for those
-  three VMs from before #108, sibling access above all, don't compare.
+  2026-12-29). The report counts what it filled, as `repo_filled` and in its
+  opening lines. A record from a host the map doesn't know stays under `?`.
+  Counts for those three VMs from before #108, sibling access above all,
+  don't compare.
 - **An index call** is `mcp_tool` naming SocratiCode's server in
   `tool_parameters`. An `mcp_tool` record without that shape is
   `mcp_unidentified`, and its period's `index_calls_floor` is 1. That's every

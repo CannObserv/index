@@ -1378,7 +1378,7 @@ def write_report(out: Path, loaded: Loaded, result: Analysis, args, sample_rows)
         "",
         f"**Repos filled in:** {_tally(filled)} name{'s' if len(filled) == 1 else ''} no repo "
         "(no `vcs.repository.name`) and count under their VM's (`HOST_REPOS`; `repo_filled` in "
-        "the counts). That includes any session run outside the VM's checkout. "
+        "the counts). A session among them that ran outside the VM's checkout counts there too. "
         f"{_tally(unnamed)} stay{'s' if len(unnamed) == 1 else ''} under `?`: no repo, and no "
         "VM the map knows.",
     ]
