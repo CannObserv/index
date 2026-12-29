@@ -53,7 +53,8 @@ the next `--sample`.
   repo, that pair has a single period, `unsplit`.
 - **The repo** is the client's `vcs.repository.name`. A record without one
   takes its VM's repo from `HOST_REPOS`, since a VM works on one repo (#108:
-  `co-registrar`, `co-replicator` and `co-processor` never send it). The
+  `co-registrar`, `co-replicator` and `co-processor` had sent none by
+  2026-12-29). The
   report counts what it filled, as `repo_filled` and in its opening lines. A
   record from a host the map doesn't know stays under `?`. Counts for those
   three VMs from before #108, sibling access above all, don't compare.
