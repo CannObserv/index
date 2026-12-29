@@ -78,6 +78,27 @@ def test_the_first_entry_is_collection_on_co_index() -> None:
     assert first["reach"] == [{"host": "co-index", "at": "2026-11-23T20:00:33.982Z"}]
 
 
+def test_the_rollout_entry_holds_the_other_13_vms_collection_starts() -> None:
+    """#108: read from each VM's first record, which leaves the store from 2027-03-03."""
+    [entry] = [m for m in _markers() if m["id"] == "collection-on-cohort"]
+    assert entry["where"] == "collection"
+    assert {r["host"]: r["at"] for r in entry["reach"]} == {
+        "notifier": "2026-12-03T20:05:42.955Z",
+        "address-validator": "2026-12-03T20:45:11.237Z",
+        "co-status": "2026-12-03T20:53:18.739Z",
+        "co-replicator": "2026-12-03T21:53:53.981Z",
+        "co-registrar": "2026-12-04T17:33:44.957Z",
+        "co-watcher": "2026-12-04T21:00:27.671Z",
+        "wslcb-licensing-tracker": "2026-12-05T04:02:26.008Z",
+        "co-processor": "2026-12-05T04:24:25.636Z",
+        "co-broker": "2026-12-05T05:35:45.120Z",
+        "power-map": "2026-12-11T18:40:46.063Z",
+        "usa-wa": "2026-12-16T15:59:07.311Z",
+        "co-provisioner": "2026-12-29T05:11:02.155Z",
+        "observo": "2026-12-29T20:32:27.609Z",
+    }
+
+
 def test_the_convention_is_documented_and_linked_from_agents_md() -> None:
     text = CONVENTION.read_text()
     for term in ("usage-markers.json", "deliberate", "reach", "daily", "operator"):

@@ -7,6 +7,28 @@
       "where": "collection",
       "source": "CannObserv/index#34, posted on #35",
       "reach": [{"host": "co-index", "at": "2026-11-23T20:00:33.982Z"}]
+    },
+    {
+      "id": "collection-on-cohort",
+      "date": "2026-12-03T20:05:42.955Z",
+      "what": "Collection on: the other 13 cohort VMs export to the collector, each from its own first record.",
+      "where": "collection",
+      "source": "CannObserv/index#32, read from the store on #108",
+      "reach": [
+        {"host": "notifier", "at": "2026-12-03T20:05:42.955Z"},
+        {"host": "address-validator", "at": "2026-12-03T20:45:11.237Z"},
+        {"host": "co-status", "at": "2026-12-03T20:53:18.739Z"},
+        {"host": "co-replicator", "at": "2026-12-03T21:53:53.981Z"},
+        {"host": "co-registrar", "at": "2026-12-04T17:33:44.957Z"},
+        {"host": "co-watcher", "at": "2026-12-04T21:00:27.671Z"},
+        {"host": "wslcb-licensing-tracker", "at": "2026-12-05T04:02:26.008Z"},
+        {"host": "co-processor", "at": "2026-12-05T04:24:25.636Z"},
+        {"host": "co-broker", "at": "2026-12-05T05:35:45.120Z"},
+        {"host": "power-map", "at": "2026-12-11T18:40:46.063Z"},
+        {"host": "usa-wa", "at": "2026-12-16T15:59:07.311Z"},
+        {"host": "co-provisioner", "at": "2026-12-29T05:11:02.155Z"},
+        {"host": "observo", "at": "2026-12-29T20:32:27.609Z"}
+      ]
     }
   ]
 }
