@@ -58,6 +58,18 @@ the next `--sample`.
   opening lines. A record from a host the map doesn't know stays under `?`.
   Counts for those three VMs from before #108, sibling access above all,
   don't compare.
+- **Sessions that search** (#110) has a row per host, repo and period, and one
+  for all: the share of sessions that ran a `codebase_search`. In the counts
+  it's `sessions`, `sessions:codebase_search`, `sessions:index` and
+  `sessions:tool_search`. A session counts once, in the period it opened in,
+  with its subagents' calls. One resumed after a marker still counts before
+  it. `sessions:tool_search` is a `ToolSearch` of 71 or more input bytes, long
+  enough to name a SocratiCode tool: the collector keeps no query, so it's an
+  upper bound.
+- **`across_files`** (#110) is the grep-like calls that search across files,
+  by class. A call that searches only files it names is left out, since the
+  index couldn't have replaced it. `find` and `Glob` are in. A Bash command
+  counts once, as across files if any search in it is.
 - **An index call** is `mcp_tool` naming SocratiCode's server in
   `tool_parameters`. An `mcp_tool` record without that shape is
   `mcp_unidentified`, and its period's `index_calls_floor` is 1. That's every
