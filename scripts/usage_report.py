@@ -74,6 +74,9 @@ CLASSES = ("exact", "semantic", "ambiguous")
 SWEEP_READS = 3
 SUBAGENT = "subagent:"  # the prefix of a measure counting subagents' calls
 THRESHOLD = 0.80
+# The shortest ToolSearch input that can name a SocratiCode tool (#108). The
+# collector keeps its size and not its query, so this is an upper bound.
+TOOL_SEARCH_BYTES = 71
 # The columns of the efficiency tables, written even when a table has no rows.
 EFFICIENCY_CALL_FIELDS = [
     "tool",
@@ -311,6 +314,7 @@ class Search:
     fixed: bool = False
     word: bool = False
     globs: list = field(default_factory=list)  # find's -name/-path patterns
+    wide: bool = False  # across files, not in ones it names (#110)
 
 
 _SEPARATORS = {";", "&&", "||", "&", "\n", "(", ")", "{", "}", ";;"}
@@ -599,6 +603,13 @@ def bash_searches(cmd: str) -> list[Search] | None:
 _FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 
 
+def _names_only_files(paths: list[str]) -> bool:
+    """Every path reads as one file: an extension, no glob. ``Makefile`` reads as a directory."""
+    return bool(paths) and all(
+        os.path.splitext(os.path.basename(p))[1] and not set(p) & set("*?[") for p in paths
+    )
+
+
 def _stage_searches(argv: list[str], index: int, stdin_file: bool) -> list[Search]:
     found: list[Search] = []
     argv = _strip_prefix(argv)
@@ -611,19 +622,23 @@ def _stage_searches(argv: list[str], index: int, stdin_file: bool) -> list[Searc
     head = os.path.basename(argv[0])
     sub = _skip_options(argv[1:], {"C", "c"}) if head == "git" else []
     if head == "git" and sub[:1] == ["grep"]:
-        pats, _, flags = _grep_args(sub[1:], _GREP_VALUED, _GREP_LONG_VALUED)
-        found += [_search("git grep", p, False, flags) for p in pats]
+        pats, paths, flags = _grep_args(sub[1:], _GREP_VALUED, _GREP_LONG_VALUED)
+        wide = not _names_only_files(paths)
+        found += [_search("git grep", p, False, flags, wide) for p in pats]
     elif head in ("grep", "egrep", "fgrep"):
         pats, paths, flags = _grep_args(argv[1:], _GREP_VALUED, _GREP_LONG_VALUED)
         recursive = bool(flags & {"-r", "-R", "--recursive", "--dereference-recursive"})
         reads_pipe = index > 0 and not paths and not recursive and not via_xargs
         if head == "fgrep":
             flags.add("-F")
-        found += [_search("grep", p, reads_pipe and not stdin_file, flags) for p in pats]
+        wide = recursive or via_xargs or any(set(p) & set("*?[") for p in paths)
+        found += [_search("grep", p, reads_pipe and not stdin_file, flags, wide) for p in pats]
     elif head == "rg":
         pats, paths, flags = _grep_args(argv[1:], _RG_VALUED, _RG_LONG_VALUED)
         reads_pipe = index > 0 and not paths and not via_xargs
-        found += [_search("rg", p, reads_pipe and not stdin_file, flags) for p in pats]
+        one_stream = not paths and not via_xargs and (index > 0 or stdin_file)
+        wide = not one_stream and not _names_only_files(paths)
+        found += [_search("rg", p, reads_pipe and not stdin_file, flags, wide) for p in pats]
     elif head == "find":
         own = argv[1:]
         execs = []
@@ -634,19 +649,23 @@ def _stage_searches(argv: list[str], index: int, stdin_file: bool) -> list[Searc
                 execs = rest[:end]
                 break
         globs = _find_globs(own)
-        found.append(Search("find", globs[0] if globs else None, globs=globs))
+        found.append(Search("find", globs[0] if globs else None, globs=globs, wide=True))
         if execs:
-            found += _stage_searches(execs, 0, True)  # find hands it the files
+            handed = _stage_searches(execs, 0, True)  # find hands it the files
+            for search in handed:
+                search.wide = True
+            found += handed
     return found
 
 
-def _search(binary, pattern, is_filter, flags) -> Search:
+def _search(binary, pattern, is_filter, flags, wide=False) -> Search:
     return Search(
         binary,
         pattern,
         filter=is_filter,
         fixed=bool(flags & {"-F", "--fixed-strings"}),
         word=bool(flags & {"-w", "--word-regexp"}),
+        wide=wide,
     )
 
 
@@ -798,6 +817,7 @@ class Call:
     text: str = ""  # the pattern or command: data/ only
     linked: bool = False
     siblings: list = field(default_factory=list)
+    wide: bool = False  # grep-like only: a search in it goes across files
 
     @property
     def use_id(self) -> str:
@@ -881,7 +901,8 @@ def _classify_call(rec: Record) -> Call:
                     classes += [classify_glob(g) for g in s.globs] or ["exact"]
                 else:
                     classes.append(classify_pattern(s.pattern, fixed=s.fixed, word=s.word))
-            return Call(rec, "grep_like", name, rule=_combine(classes), text=cmd)
+            wide = any(s.wide for s in searches)
+            return Call(rec, "grep_like", name, rule=_combine(classes), text=cmd, wide=wide)
         if found:
             return Call(rec, "bash_filter", name, text=cmd)
         return Call(rec, "other", name, text=cmd)
@@ -889,10 +910,14 @@ def _classify_call(rec: Record) -> Call:
     tin = tin if isinstance(tin, dict) else {}
     if name == "Grep":
         pattern = tin.get("pattern") if isinstance(tin.get("pattern"), str) else None
-        return Call(rec, "grep_like", name, rule=classify_pattern(pattern), text=pattern or "")
+        path = tin.get("path") if isinstance(tin.get("path"), str) else ""
+        wide = not _names_only_files([path])
+        rule = classify_pattern(pattern)
+        return Call(rec, "grep_like", name, rule=rule, text=pattern or "", wide=wide)
     if name == "Glob":
         pattern = tin.get("pattern") if isinstance(tin.get("pattern"), str) else None
-        return Call(rec, "grep_like", name, rule=classify_glob(pattern), text=pattern or "")
+        rule = classify_glob(pattern)
+        return Call(rec, "grep_like", name, rule=rule, text=pattern or "", wide=True)
     if name in ("Agent", "Task"):
         params = _json(rec.get("tool_parameters"))
         kind = (params if isinstance(params, dict) else tin).get("subagent_type")
@@ -1044,6 +1069,9 @@ def analyse(
             )
             c[pre + look] += 1
             c[f"{pre}{look}:{call.cls}"] += 1  # a total alone is no finding
+            if call.wide:
+                c[pre + "across_files"] += 1
+                c[f"{pre}across_files:{call.cls}"] += 1
         elif call.kind == "bash_filter":
             c[pre + "bash_filter"] += 1
         elif call.kind == "explore":
@@ -1093,6 +1121,25 @@ def analyse(
     for r in apis:
         pre = SUBAGENT if r.get("agent_id") else ""
         counts[(r.host, r.repo, period(r))][pre + "api_requests"] += 1
+    # A session counts once, in the period it opened in: an open one keeps the
+    # settings it started with. A subagent's calls are its session's.
+    opened: dict = {}
+    for r in order:
+        opened.setdefault((r.host, r.session), (r.host, r.repo, period(r)))
+    got: dict = defaultdict(set)
+    for call in calls:
+        mark = got[(call.rec.host, call.rec.session)]
+        if call.kind == "index":
+            mark.add("index")
+        if call.tool == "index:codebase_search":
+            mark.add("codebase_search")
+        if call.rec.get("tool_name") == "ToolSearch":
+            if (call.rec.num("tool_input_size_bytes") or 0) >= TOOL_SEARCH_BYTES:
+                mark.add("tool_search")
+    for session, key in opened.items():
+        counts[key]["sessions"] += 1
+        for step in got.get(session, ()):
+            counts[key][f"sessions:{step}"] += 1
     for r in records:
         if r.repo_filled:
             counts[(r.host, r.repo, period(r))]["repo_filled"] += 1
@@ -1281,6 +1328,10 @@ def _md_table(rows: list[dict], fields: list[str]) -> str:
 
 
 COUNT_ORDER = [
+    "sessions",
+    "sessions:tool_search",
+    "sessions:index",
+    "sessions:codebase_search",
     "index_calls",
     "index_calls_floor",
     "mcp_unidentified",
@@ -1290,6 +1341,7 @@ COUNT_ORDER = [
     "lookalike:grep_tool",
     "lookalike:glob",
     "lookalike:bash_search",
+    "across_files",
     "bash_filter",
     "lookalike:explore",
     "lookalike:read_sweep",
@@ -1307,6 +1359,33 @@ def _tally(records: list[Record]) -> str:
     """``3 records in 2 sessions``."""
     n, s = len(records), len({(r.host, r.session) for r in records})
     return f"{n} record{'' if n == 1 else 's'} in {s} session{'' if s == 1 else 's'}"
+
+
+def _session_rows(counts: dict) -> list[dict]:
+    """The sessions table: every scope, then all of them together."""
+    columns = {
+        "sessions": ["sessions"],
+        "loaded tools": ["sessions:tool_search"],
+        "used the index": ["sessions:index"],
+        "ran a search": ["sessions:codebase_search"],
+        "semantic greps across files": [
+            "across_files:semantic",
+            SUBAGENT + "across_files:semantic",
+        ],
+    }
+    scopes = [
+        (
+            {"host": host, "repo": repo, "period": per},
+            {k: sum(c.get(m, 0) for m in ms) for k, ms in columns.items()},
+        )
+        for (host, repo, per), c in sorted(counts.items())
+    ]
+    total = {k: sum(row[k] for _, row in scopes) for k in columns}
+    scopes.append(({"host": "all", "repo": "all", "period": "all"}, total))
+    for _, row in scopes:
+        n = row["sessions"]
+        row["share"] = f"{row['ran a search'] / n:.0%}" if n else "–"
+    return [{**scope, **row} for scope, row in scopes]
 
 
 def write_report(out: Path, loaded: Loaded, result: Analysis, args, sample_rows) -> None:
@@ -1402,6 +1481,20 @@ def write_report(out: Path, loaded: Loaded, result: Analysis, args, sample_rows)
             ["marker", "reached", "left out"],
         )
     )
+    md += ["## Sessions that search", ""]
+    md.append(
+        "The share of sessions that ran a `codebase_search`, by the period each session "
+        "opened in: an open session keeps the settings it started with. `loaded tools` is a "
+        f"`ToolSearch` of {TOOL_SEARCH_BYTES}+ input bytes, long enough to name a SocratiCode "
+        "tool, so an upper bound. It means nothing where the tools load at session start. "
+        "`semantic greps across files` counts calls, subagents' included, by the period of "
+        "each call: a search of files it names is left out (`across_files` in the counts)."
+    )
+    md.append("")
+    rows = _session_rows(result.counts)
+    shown = ["host", "repo", "period", "sessions", "loaded tools", "used the index"]
+    shown += ["ran a search", "share", "semantic greps across files"]
+    md.append(_md_table(rows, shown))
     md += ["## Counts", ""]
     md.append(
         "Per host, repo and period, split at docs/usage-markers.json's reach. An index call "

@@ -877,6 +877,110 @@ def test_a_grep_after_a_codebase_search_in_the_same_prompt_is_a_follow_up() -> N
     assert count(r, "followup:prompts") == 1
 
 
+# --- searches across files, and sessions that search (#110) -------------------
+
+
+@pytest.mark.parametrize(
+    ("cmd", "wide"),
+    [
+        ("rg -n auth", True),
+        ("rg -n auth src tests/", True),
+        ("rg -n auth .claude", True),  # a dot-directory has no extension
+        ("rg -n auth src/app.py", False),
+        ("rg -n auth src/app.py src/db.py", False),
+        ("rg -n auth src/app.py src", True),
+        ("rg -n auth src/*.py", True),
+        ("git grep auth", True),
+        ("git grep auth -- src", True),
+        ("git grep auth -- src/app.py", False),
+        ("grep -rn auth .", True),
+        ("grep -Rn auth src", True),
+        ("grep -n auth src/app.py", False),
+        ("grep -n auth Makefile", False),  # not recursive: it names a file
+        ("grep -n auth src/*.py", True),
+        ("git ls-files | xargs grep auth", True),
+        ("find . -name '*.py' -exec grep auth {} +", True),
+        ("find . -name '*auth*'", True),
+        ("rg auth < notes", False),  # one stream
+        ("cat notes | rg auth", False),  # a filter
+    ],
+)
+def test_a_search_across_files_is_told_from_one_of_files_it_names(cmd, wide) -> None:
+    assert any(s.wide for s in ur.bash_searches(cmd)) is wide
+
+
+def test_searches_across_files_are_counted_by_class() -> None:
+    r = analyse(
+        [
+            bash("rg -n auth"),
+            bash("rg -n auth src/app.py"),
+            bash("rg -n Foo.bar src"),
+            tool("Grep", None, {"pattern": "auth"}),
+            tool("Grep", None, {"pattern": "auth", "path": "/r/src"}),
+            tool("Grep", None, {"pattern": "auth", "path": "/r/src/app.py"}),
+            tool("Glob", None, {"pattern": "**/*auth*"}),
+            bash("rg -n auth", agent="a1"),
+            bash("grep auth 'unterminated"),  # nothing parses it: not counted
+        ]
+    )
+    assert count(r, "across_files") == 5
+    assert count(r, "across_files:semantic") == 4
+    assert count(r, "across_files:exact") == 1
+    assert count(r, "subagent:across_files:semantic") == 1
+
+
+def _tool_search(size: int, **kw) -> dict:
+    return {**tool("ToolSearch", **kw), "tool_input_size_bytes": str(size)}
+
+
+def test_sessions_are_counted_by_how_far_they_got_toward_a_search() -> None:
+    r = analyse(
+        [
+            api(session="s1"),  # ran nothing: still a session
+            _tool_search(70, session="s2"),  # too short to name a SocratiCode tool
+            _tool_search(71, session="s3"),
+            index_call("codebase_status", session="s3"),
+            index_call(session="s4"),
+            index_call(session="s4"),
+            index_call(session="s5", agent="a1"),  # a subagent's search is its session's
+        ]
+    )
+    assert count(r, "sessions") == 5
+    assert count(r, "sessions:tool_search") == 1
+    assert count(r, "sessions:index") == 3
+    assert count(r, "sessions:codebase_search") == 2
+
+
+def test_a_session_counts_once_in_the_period_it_opened_in() -> None:
+    """An open session keeps the settings it started with."""
+    r = analyse(
+        [
+            api(ts="2026-11-28T11:59:00.000Z"),
+            index_call(ts="2026-11-28T12:01:00.000Z"),
+            index_call(ts="2026-11-28T12:02:00.000Z", session="s2"),
+        ],
+        markers=MARKERS,
+    )
+    before, after = "from collection-on-co-index", "from policy-v2"
+    assert count(r, "sessions", period=before) == 1
+    assert count(r, "sessions:codebase_search", period=before) == 1
+    assert count(r, "sessions", period=after) == 1
+    assert count(r, "sessions:codebase_search", period=after) == 1
+
+
+def test_the_report_tables_the_sessions_that_search(tmp_path) -> None:
+    out = tmp_path / "data"
+    assert _run(_sample_lines(), "-", out=out).returncode == 0
+    section = (out / "report.md").read_text().split("## Sessions that search")[1].split("\n## ")[0]
+    rows = [[c.strip() for c in ln.strip("| ").split("|")] for ln in section.splitlines()]
+    head = next(r for r in rows if r[0] == "host")
+    [all_row] = [dict(zip(head, r, strict=True)) for r in rows if r[0] == "all"]
+    assert all_row["sessions"] == "1" and all_row["ran a search"] == "1"
+    assert all_row["share"] == "100%"
+    assert all_row["semantic greps across files"] == "1"
+    assert any(r[:2] == ["co-index", "index"] for r in rows)
+
+
 # --- periods -----------------------------------------------------------------
 
 MARKERS = [

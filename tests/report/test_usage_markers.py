@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 MARKERS = REPO_ROOT / "docs" / "usage-markers.json"
 CONVENTION = REPO_ROOT / "docs" / "usage-markers.md"
 COHORT = REPO_ROOT / "deploy" / "cohort.json"
-WHERE = {"collection", "skill", "policy", "hook"}
+WHERE = {"collection", "skill", "policy", "hook", "settings"}
 UTC = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,9})?Z")
 
 
@@ -97,6 +97,12 @@ def test_the_rollout_entry_holds_the_other_13_vms_collection_starts() -> None:
         "co-provisioner": "2026-12-29T05:11:02.155Z",
         "observo": "2026-12-29T20:32:27.609Z",
     }
+
+
+def test_the_convention_names_every_where_value() -> None:
+    [row] = [ln for ln in CONVENTION.read_text().splitlines() if ln.startswith("| `where` |")]
+    missing = {w for w in WHERE if f"`{w}`" not in row}
+    assert not missing, missing
 
 
 def test_the_convention_is_documented_and_linked_from_agents_md() -> None:

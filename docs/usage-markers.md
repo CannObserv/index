@@ -11,6 +11,8 @@ entries that reached it.
 - A change to the Code Exploration Policy block in a repo's `AGENTS.md`.
 - A change to the SocratiCode reminder or health hook.
 - A skill change made for this purpose.
+- A Claude Code setting changed for this purpose, such as #110's
+  `ENABLE_TOOL_SEARCH`.
 - Collection starting on a host: the time of its first record. A new VM also
   goes in `HOST_REPOS` in `scripts/usage_report.py`, under its `cohort.host`.
 
@@ -40,7 +42,7 @@ ships from this repo, or else on the day it merges upstream.
 |---|---|
 | `id` | lower-case slug, unique |
 | `date` | when the change itself landed, UTC, ending `Z` |
-| `where` | `collection`, `skill`, `policy` (an `AGENTS.md` block) or `hook` |
+| `where` | `collection`, `skill`, `policy` (an `AGENTS.md` block), `hook` or `settings` (a repo's `.claude/settings.json`) |
 | `source` | the issue, PR or commit, for the record |
 | `reach` | one entry per repo (from `deploy/cohort.json`) or host, with when it took effect there, never before `date` |
 
@@ -55,6 +57,10 @@ the merge date:
 - **A skill change** reaches a repo at that repo's next daily vendor bump,
   which is the commit that moves `skills-vendor/` past the merge.
 - **A policy block** reaches a repo when `init-socraticode` re-runs there.
+- **A setting** reaches a repo when its VM's checkout gets the commit. The
+  repo's issue records that time. It has no upstream merge, so `date` is the
+  first repo's reach, and the entry is added on that day. An open session keeps
+  the old setting, so the report counts a session in the period it opened in.
 - **Public repos** are read anonymously, from their commit history.
 - **Private repos** are confirmed by the operator.
 
