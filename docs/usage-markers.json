@@ -29,6 +29,14 @@
         {"host": "co-provisioner", "at": "2026-12-29T05:11:02.155Z"},
         {"host": "observo", "at": "2026-12-29T20:32:27.609Z"}
       ]
+    },
+    {
+      "id": "tools-upfront-pilot",
+      "date": "2026-12-31T06:13:02Z",
+      "what": "ENABLE_TOOL_SEARCH=auto in a pilot repo's .claude/settings.json: SocratiCode's tools load at session start instead of deferred.",
+      "where": "settings",
+      "source": "CannObserv/index#110; CannObserv/usa-wa#824",
+      "reach": [{"repo": "usa-wa", "at": "2026-12-31T06:13:02Z"}]
     }
   ]
 }

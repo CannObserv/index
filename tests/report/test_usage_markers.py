@@ -99,6 +99,20 @@ def test_the_rollout_entry_holds_the_other_13_vms_collection_starts() -> None:
     }
 
 
+def test_the_tools_upfront_entry_is_dated_by_the_first_repo_it_reached() -> None:
+    """#110: a setting has no upstream merge, so ``date`` is the first repo's reach.
+
+    Each repo's time is the one its own issue records. A pilot repo with no
+    reach yet stays out of the report's before-and-after split.
+    """
+    [entry] = [m for m in _markers() if m["id"] == "tools-upfront-pilot"]
+    assert entry["where"] == "settings"
+    assert {r["repo"]: r["at"] for r in entry["reach"]} == {
+        "usa-wa": "2026-12-31T06:13:02Z",
+    }
+    assert _when(entry["date"]) == min(_when(r["at"]) for r in entry["reach"])
+
+
 def test_the_convention_names_every_where_value() -> None:
     [row] = [ln for ln in CONVENTION.read_text().splitlines() if ln.startswith("| `where` |")]
     missing = {w for w in WHERE if f"`{w}`" not in row}
