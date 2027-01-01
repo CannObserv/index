@@ -159,8 +159,11 @@ apply it. Left in, vendored trees outrank first-party code in `codebase_search`.
 - **Index scope:** #18's list. `.skills/` goes whole, so the patching knob
   is registered as the `patching-knob` artifact instead. A file artifact isn't
   run through the ignore chain.
-- **Worktree sessions carry no key** (`.claude/settings.local.json` is the
-  deploy checkout's): index and search from `/home/exedev/index`.
+- **Search from a worktree works; index only from `/home/exedev/index`.**
+  Claude Code reads `.claude/settings.local.json`, and so the key, from the
+  main checkout (tested 2026-12-31 on 2.1.358). Never copy the key into a
+  worktree. The server also updates the shared index from the worktree's files
+  when it starts, so a result may be unmerged branch code (#114).
 - **Graph yield is LOW, and that's expected** (first index, 2026-11-07,
   `socraticode@1.16.1`). 2 of 141 captured imports resolved (1.4%): 2 edges
   across 34 files. Most of the repo is shell, and the Python tests import the
